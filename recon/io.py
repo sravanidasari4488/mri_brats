@@ -32,7 +32,14 @@ SUFFIX_ALIASES: dict[str, tuple[str, ...]] = {
     "seg": ("mask",),
 }
 
-UPLOAD_ROLES: tuple[str, ...] = (*MODALITY_SUFFIXES, SEG_SUFFIX, "synthseg")
+UPLOAD_ROLES: tuple[str, ...] = (
+    *MODALITY_SUFFIXES,
+    SEG_SUFFIX,
+    "synthseg",
+    "mra",
+    "ven",
+    "brain_mask",
+)
 ROLE_LABELS: dict[str, str] = {
     "t2f": "FLAIR",
     "t1n": "T1",
@@ -40,6 +47,9 @@ ROLE_LABELS: dict[str, str] = {
     "t2w": "T2",
     "seg": "tumor segmentation",
     "synthseg": "brain structure map",
+    "mra": "Arteries (MRA)",
+    "ven": "Veins (venogram)",
+    "brain_mask": "Brain mask",
 }
 
 _CONTRAST_WORDS = {"c", "ce", "gd", "gad", "gado", "post", "contrast", "enhanced", "plus"}
@@ -51,14 +61,11 @@ _ROLE_TOKENS = {
     "t2w": {"t2", "t2w"},
     "t1n": {"t1", "t1n", "t1w", "t1native", "mprage"},
 }
-# Derived products / previews — never treat as an upload role.
+# Derived products / previews — never treat as tumor/seg/modality roles.
+# Vessel and brain_mask names are handled as dedicated optional roles first.
 _EXCLUDE_NAME_PARTS = (
-    "brain_mask",
     "wt_prob",
     "prob",
-    "vessels",
-    "mra",
-    "mrv",
     "tract",
     "anatomy_seg",
     "pred_seg",
@@ -86,18 +93,42 @@ def identify_modality(filename: str) -> str | None:
     """Upload role for a NIfTI file name, or None when the name does not say.
 
     Roles are ``t2f`` (FLAIR), ``t1n`` (T1), ``t1c`` (T1 with contrast),
-    ``t2w`` (T2), ``seg`` (tumor labels), and ``synthseg``. Covers BraTS
-    2020 and 2021+ names, the processed ``flair/t1/t1c/t2/mask`` layout, and
-    scanner-style names such as ``T1_post_contrast`` or ``sub-01_T2w``.
+    ``t2w`` (T2), ``seg`` (tumor labels), ``synthseg``, and optional
+    ``mra`` / ``ven`` / ``brain_mask``. Covers BraTS 2020 and 2021+ names,
+    the processed ``flair/t1/t1c/t2/mask`` layout, and scanner-style names
+    such as ``T1_post_contrast`` or ``sub-01_T2w``.
     """
     stem = _stem_name(filename)
+    tokens = _name_tokens(filename)
+    present = set(tokens)
+
+    # Optional vessel / mask roles (must not fall through to tumor seg).
+    if stem == "brain_mask":
+        return "brain_mask"
+    if (
+        stem.startswith("vessels_mra")
+        or stem.endswith("_mra")
+        or stem == "mra"
+        or "tof" in present
+        or "mra" in present
+    ):
+        return "mra"
+    if (
+        stem.startswith("vessels_ven")
+        or stem.endswith("_mrv")
+        or stem == "mrv"
+        or "mrv" in present
+        or "venography" in present
+    ):
+        return "ven"
+
     if any(part in stem for part in _EXCLUDE_NAME_PARTS):
         return None
     if "tissue" in stem:
         return None
-
-    tokens = _name_tokens(filename)
-    present = set(tokens)
+    # Remaining vessel-like names without a clear role stay unused.
+    if "vessels" in stem or "vessel" in present:
+        return None
 
     if present & _ROLE_TOKENS["synthseg"] or "synthseg_raw" in stem:
         return "synthseg"

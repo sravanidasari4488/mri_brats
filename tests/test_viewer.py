@@ -372,7 +372,7 @@ def test_viewer_page_has_groups_clipping_and_tract_note():
     assert 'id="tour-start"' in html
     page = create_app().test_client().get("/viewer")
     assert page.status_code == 200
-    assert b"viewer.js?v=upload2" in page.data
+    assert b"viewer.js?v=upload3" in page.data
     assert b'id="job-progress"' in page.data
     assert b'id="anatomy-warning"' in page.data
     assert b'id="anatomy-method-note"' in page.data
@@ -544,9 +544,12 @@ def test_file_names_are_matched_to_scans():
         "patient_synthseg.nii.gz": "synthseg", "synthseg_raw.nii.gz": "synthseg",
         "folder/sub/T2_FLAIR.nii.gz": "t2f",
         "notes.nii.gz": None, "DWI_b1000.nii.gz": None,
-        # Derived products must not claim a role
-        "brain_mask.nii.gz": None, "wt_prob.nii.gz": None, "vessels_mra.nii.gz": None,
-        "pred_seg.nii.gz": None, "anatomy_seg.nii.gz": None, "synthseg_tissue.nii.gz": None,
+        # Vessel / mask optional roles
+        "brain_mask.nii.gz": "brain_mask", "vessels_mra.nii.gz": "mra", "vessels_ven.nii.gz": "ven",
+        "patient_tof.nii.gz": "mra", "series_mrv.nii.gz": "ven",
+        # Derived products must not claim a tumor/seg role
+        "wt_prob.nii.gz": None, "pred_seg.nii.gz": None, "anatomy_seg.nii.gz": None,
+        "synthseg_tissue.nii.gz": None,
     }
     wrong = {name: identify_modality(name) for name, role in expected.items() if identify_modality(name) != role}
     assert not wrong, wrong
@@ -618,6 +621,129 @@ def test_upload_does_not_overwrite_existing_source_case(tmp_path=None):
     assert Path(calls["case"]).name == "BraTS20_Training_002_upload"
 
 
+def test_upload_avoids_existing_outputs_real_case_id(tmp_path=None):
+    import hashlib
+    import json
+    import tempfile
+
+    root = Path(tmp_path) if tmp_path is not None else Path(tempfile.mkdtemp())
+    cases = root / "cases"
+    outputs = root / "outputs"
+    real = outputs / "real" / "study_cabf8c832a83"
+    real.mkdir(parents=True)
+    (real / "manifest.json").write_text(json.dumps({"case_id": "study_cabf8c832a83"}), encoding="utf-8")
+    (real / "scene.glb").write_bytes(b"glTF")
+    marker = real / "keep.txt"
+    marker.write_text("original\n", encoding="utf-8")
+    before = hashlib.sha256(marker.read_bytes()).hexdigest()
+
+    app = create_app(outputs, cases)
+    calls = {}
+
+    def fake_build(case, **kwargs):
+        calls["case"] = str(case)
+        calls["vessels"] = kwargs.get("vessels")
+        return {"case_id": Path(case).name}
+
+    import recon.scene as scene
+    import scripts.reconstruct as reconstruct
+
+    original_build = scene.build_scene
+    original_ckpt = reconstruct.default_checkpoint
+    scene.build_scene = fake_build
+    reconstruct.default_checkpoint = lambda: Path("checkpoint.pt")
+    try:
+        client = app.test_client()
+        buffers = {}
+        for suffix in ("t2f", "t1n", "t1c", "t2w"):
+            path = root / f"up_{suffix}.nii.gz"
+            nib.save(nib.Nifti1Image(np.ones((4, 4, 4), np.float32), np.eye(4)), path)
+            buffers[suffix] = io.BytesIO(path.read_bytes())
+        response = client.post(
+            "/api/cases",
+            data={
+                "case_id": "study_cabf8c832a83",
+                **{suffix: (buf, f"{suffix}.nii.gz") for suffix, buf in buffers.items()},
+            },
+        )
+        assert response.status_code == 202
+        assert response.json["case_id"] == "study_cabf8c832a83_upload"
+        job = _wait_job(client, response.json["job"])
+        assert job.json["status"] == "done"
+    finally:
+        scene.build_scene = original_build
+        reconstruct.default_checkpoint = original_ckpt
+
+    assert hashlib.sha256(marker.read_bytes()).hexdigest() == before
+    assert not (outputs / "study_cabf8c832a83").exists()
+    assert (cases / "study_cabf8c832a83_upload" / ".upload").is_file()
+    assert Path(calls["case"]).name == "study_cabf8c832a83_upload"
+
+
+def test_upload_with_vessels_passes_flag_and_saves_files(tmp_path=None):
+    import json
+    import tempfile
+
+    root = Path(tmp_path) if tmp_path is not None else Path(tempfile.mkdtemp())
+    cases = root / "cases"
+    outputs = root / "outputs"
+    app = create_app(outputs, cases)
+    calls = {}
+
+    def fake_build(case, vessels=False, output_root=None, **kwargs):
+        case_id = Path(case).name
+        calls["case"] = str(case)
+        calls["vessels"] = vessels
+        out = Path(output_root) / case_id
+        out.mkdir(parents=True, exist_ok=True)
+        manifest = {"case_id": case_id}
+        if vessels:
+            manifest["vessels"] = {"note": "test vessels"}
+        (out / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (out / "scene.glb").write_bytes(b"glTF")
+        return manifest
+
+    import recon.scene as scene
+    import scripts.reconstruct as reconstruct
+
+    original_build = scene.build_scene
+    original_ckpt = reconstruct.default_checkpoint
+    scene.build_scene = fake_build
+    reconstruct.default_checkpoint = lambda: Path("checkpoint.pt")
+    try:
+        client = app.test_client()
+        buffers = {}
+        for suffix, name in (
+            ("t2f", "flair.nii.gz"),
+            ("t1n", "t1.nii.gz"),
+            ("t1c", "t1c.nii.gz"),
+            ("t2w", "t2.nii.gz"),
+            ("ven", "vessels_ven.nii.gz"),
+            ("brain_mask", "brain_mask.nii.gz"),
+        ):
+            path = root / name
+            nib.save(nib.Nifti1Image(np.ones((4, 4, 4), np.float32), np.eye(4)), path)
+            buffers[suffix] = (io.BytesIO(path.read_bytes()), name)
+        response = client.post(
+            "/api/cases",
+            data={"case_id": "vessel_case", **{suffix: buf for suffix, buf in buffers.items()}},
+        )
+        assert response.status_code == 202, response.json
+        case_id = response.json["case_id"]
+        job = _wait_job(client, response.json["job"])
+        assert job.json["status"] == "done"
+        dest = cases / case_id
+        assert (dest / "vessels_ven.nii.gz").is_file()
+        assert (dest / "brain_mask.nii.gz").is_file()
+        assert calls["vessels"] is True
+        manifest = client.get(f"/api/cases/{case_id}/manifest.json")
+        assert manifest.status_code == 200
+        assert "vessels" in manifest.json
+    finally:
+        scene.build_scene = original_build
+        reconstruct.default_checkpoint = original_ckpt
+
+
 def test_identify_endpoint_and_plain_missing_message(tmp_path=None):
     import tempfile
 
@@ -661,10 +787,12 @@ def test_upload_page_guides_without_modality_jargon():
     assert "T1 with contrast" in script and "DICOM" in script
     assert "DICOM isn't supported here" in script
     assert "autoResolveUploadRoles" in script
-    assert "We picked" in script
+    assert "Using study" in script
+    assert "No vessel scan was uploaded for this case." in script
     assert 'id="job-progress"' in html
     assert 'id="upload-warnings"' in html
     assert "Loading" in script and "Meshing" in script
+    assert 'mra:' in script and 'ven:' in script and "brain_mask:" in script
 
 
 def test_upload_rejects_mismatched_grid(tmp_path=None):

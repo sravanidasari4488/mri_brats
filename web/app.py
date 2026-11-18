@@ -29,7 +29,24 @@ if str(ROOT) not in sys.path:
 
 _CASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _REQUIRED = ("t2f", "t1n", "t1c", "t2w")
-_ROLE_NAMES = {"t2f": "FLAIR", "t1n": "T1", "t1c": "T1 with contrast", "t2w": "T2"}
+_OPTIONAL_UPLOAD = ("seg", "synthseg", "mra", "ven", "brain_mask")
+_ROLE_NAMES = {
+    "t2f": "FLAIR",
+    "t1n": "T1",
+    "t1c": "T1 with contrast",
+    "t2w": "T2",
+    "seg": "tumor outline",
+    "synthseg": "brain structure map",
+    "mra": "Arteries (MRA)",
+    "ven": "Veins (venogram)",
+    "brain_mask": "Brain mask",
+}
+# Form field role -> filename stem written into the case folder.
+_UPLOAD_SAVE_STEM = {
+    "mra": "vessels_mra",
+    "ven": "vessels_ven",
+    "brain_mask": "brain_mask",
+}
 # Four flipped views at overlap 0.5: the setting the tuned thresholds were fit on, ~3x faster than eight.
 UPLOAD_TTA = "fast"
 UPLOAD_OVERLAP = 0.5
@@ -278,15 +295,14 @@ def _enqueue_case(app: Flask, case_id: str):
         _clear_upload_role_files(dest)
 
         saved: dict[str, Path] = {}
-        role_labels = {**_ROLE_NAMES, "seg": "tumor outline", "synthseg": "brain structure map"}
-        for suffix in (*_REQUIRED, "seg", "synthseg"):
+        for suffix in (*_REQUIRED, *_OPTIONAL_UPLOAD):
             uploads = [item for item in request.files.getlist(suffix) if item and item.filename]
             if not uploads:
                 continue
             if len(uploads) > 1:
                 used = Path(str(uploads[0].filename).replace("\\", "/")).name
                 warnings.append(
-                    f"Several files were sent as {role_labels.get(suffix, suffix)}; using {used}."
+                    f"Several files were sent as {_ROLE_NAMES.get(suffix, suffix)}; using {used}."
                 )
             saved[suffix] = _save_nifti(uploads[0], dest, suffix)
 
@@ -306,6 +322,7 @@ def _enqueue_case(app: Flask, case_id: str):
 
         anatomy = _form_flag("anatomy", default=True)
         tracts = _form_flag("tracts", default=False)
+        vessels = "mra" in saved or "ven" in saved
         model, checkpoint = _upload_model()
         synthseg = saved.get("synthseg")
         outputs = app.config["OUTPUTS"]
@@ -320,6 +337,7 @@ def _enqueue_case(app: Flask, case_id: str):
                 "outputs": outputs,
                 "anatomy": anatomy,
                 "tracts": tracts,
+                "vessels": vessels,
                 "checkpoint": checkpoint,
                 "model": model,
                 "synthseg": synthseg,
@@ -352,27 +370,49 @@ def _enqueue_case(app: Flask, case_id: str):
                 _BUILDING.discard(case_id)
 
 
+def _case_id_is_taken(app: Flask, case_id: str) -> bool:
+    """True when this id already names a source case, real output, or gallery entry.
+
+    A prior upload folder (``data/cases/<id>`` with a ``.upload`` marker) is
+    reusable unless ``outputs/real/<id>`` already exists (never shadow a real case).
+    """
+    cases = Path(app.config["CASES"])
+    outputs = Path(app.config["OUTPUTS"])
+    case_dir = cases / case_id
+    real_out = outputs / "real" / case_id
+    if real_out.exists() and not (real_out / ".upload").is_file():
+        return True
+    if case_dir.is_dir() and (case_dir / ".upload").is_file():
+        return False
+    if case_dir.exists():
+        return True
+    top_out = outputs / case_id
+    if top_out.exists() and not (top_out / ".upload").is_file():
+        return True
+    for entry in _list_built_cases(app):
+        if entry.get("case_id") == case_id:
+            return True
+    return False
+
+
 def _allocate_upload_case_id(app: Flask, case_id: str) -> str:
-    """Reuse prior upload folders; never write into an existing source case."""
-    cases = app.config["CASES"]
-    dest = cases / case_id
-    if not dest.exists() or (dest / ".upload").is_file():
+    """Reuse prior upload folders; never shadow source cases or gallery outputs."""
+    if not _case_id_is_taken(app, case_id):
         return case_id
     candidate = f"{case_id}_upload"
     index = 2
-    while True:
-        path = cases / candidate
-        if not path.exists() or (path / ".upload").is_file():
-            return candidate
+    while _case_id_is_taken(app, candidate):
         candidate = f"{case_id}_upload{index}"
         index += 1
+    return candidate
 
 
 def _clear_upload_role_files(dest: Path) -> None:
     """Drop stale role files so .nii and .nii.gz never mix on reuse."""
-    for suffix in (*_REQUIRED, "seg", "synthseg"):
+    stems = [*_REQUIRED, "seg", "synthseg", "vessels_mra", "vessels_ven", "brain_mask"]
+    for stem in stems:
         for ext in (".nii", ".nii.gz"):
-            path = dest / f"{suffix}{ext}"
+            path = dest / f"{stem}{ext}"
             if path.is_file():
                 path.unlink()
 
@@ -384,6 +424,7 @@ def _run_build_job(
     outputs,
     anatomy,
     tracts,
+    vessels,
     checkpoint,
     model,
     synthseg,
@@ -397,6 +438,7 @@ def _run_build_job(
             dest,
             anatomy=anatomy,
             tracts=tracts,
+            vessels=vessels,
             checkpoint=checkpoint,
             output_root=outputs,
             synthseg=synthseg,
@@ -458,7 +500,8 @@ def _save_nifti(storage, dest: Path, suffix: str) -> Path:
     if not (filename.endswith(".nii") or filename.endswith(".nii.gz")):
         raise ValueError(f"{display} is not a NIfTI file (.nii or .nii.gz).")
     ext = ".nii.gz" if filename.endswith(".nii.gz") else ".nii"
-    path = dest / f"{suffix}{ext}"
+    stem = _UPLOAD_SAVE_STEM.get(suffix, suffix)
+    path = dest / f"{stem}{ext}"
     storage.save(path)
     try:
         nib.load(str(path))

@@ -509,6 +509,12 @@ label.check {
   color: var(--text);
   font-weight: 650;
 }
+#presets button.is-disabled,
+#presets button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: none;
+}
 
 /* Callouts: icon dot, no coloured edge stripes */
 .callout {

@@ -62,8 +62,11 @@ const SCAN_ROLES = {
   t2w: { name: "T2", help: "Shows fluid and swelling.", required: true },
   seg: { name: "Tumor outline", help: "Optional. Drawn by a radiologist; only used for comparison.", required: false },
   synthseg: { name: "Brain structure map", help: "Optional. Used with “Show brain structures”.", required: false },
+  mra: { name: "Arteries (MRA)", help: "Optional. Bright-blood artery scan for vessel meshes.", required: false },
+  ven: { name: "Veins (venogram)", help: "Optional. Vein / MRV scan for vessel meshes.", required: false },
+  brain_mask: { name: "Brain mask", help: "Optional. Skull-strip mask used with vessel extraction.", required: false },
 };
-const SCAN_ORDER = ["t2f", "t1n", "t1c", "t2w", "seg", "synthseg"];
+const SCAN_ORDER = ["t2f", "t1n", "t1c", "t2w", "seg", "synthseg", "mra", "ven", "brain_mask"];
 const REQUIRED_SCANS = SCAN_ORDER.filter((role) => SCAN_ROLES[role].required);
 const upload = { files: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] };
 
@@ -208,6 +211,15 @@ function studyFolderKey(file) {
   return "";
 }
 
+function studyCaseName(folderKey) {
+  const parts = String(folderKey || "").replace(/\\/g, "/").split("/").filter(Boolean);
+  const study = [...parts].reverse().find((part) => /^study_[A-Za-z0-9._-]+$/i.test(part));
+  if (study) return study;
+  if (parts.length >= 2 && /^04_ready$/i.test(parts[parts.length - 1])) return parts[parts.length - 2];
+  if (parts.length) return parts[parts.length - 1];
+  return upload.folder || "scan";
+}
+
 function preferOptionalItem(role, items) {
   if (!items.length) return null;
   if (role === "seg") {
@@ -222,6 +234,18 @@ function preferOptionalItem(role, items) {
     const plain = items.find((item) => /synthseg/i.test(item.file.name) && !/tissue/i.test(item.file.name));
     if (plain) return plain;
   }
+  if (role === "mra") {
+    const exact = items.find((item) => /^vessels_mra/i.test(fileStem(item.file.name)));
+    if (exact) return exact;
+  }
+  if (role === "ven") {
+    const exact = items.find((item) => /^vessels_ven/i.test(fileStem(item.file.name)));
+    if (exact) return exact;
+  }
+  if (role === "brain_mask") {
+    const exact = items.find((item) => fileStem(item.file.name) === "brain_mask");
+    if (exact) return exact;
+  }
   return items[0];
 }
 
@@ -229,10 +253,9 @@ function autoResolveUploadRoles() {
   upload.notes = [];
   const editable = () => upload.files.filter((item) => !item.manual);
 
-  // Prefer one complete study when several folders are present.
+  // Choose ONE study folder that has all four required scans; never mix studies.
   const byStudy = new Map();
   for (const item of editable()) {
-    if (!REQUIRED_SCANS.includes(item.role)) continue;
     const key = studyFolderKey(item.file);
     if (!byStudy.has(key)) byStudy.set(key, []);
     byStudy.get(key).push(item);
@@ -245,26 +268,25 @@ function autoResolveUploadRoles() {
       break;
     }
   }
-  if (chosenStudy !== null && byStudy.size > 1) {
+  if (chosenStudy !== null) {
     const keep = new Set(byStudy.get(chosenStudy));
     for (const item of editable()) {
-      if (!REQUIRED_SCANS.includes(item.role)) continue;
       if (!keep.has(item)) item.role = null;
     }
-    const label = chosenStudy || upload.folder || "this folder";
-    upload.notes.push(`Using scans from ${label}. Other studies were set to Not used.`);
+    const studyName = studyCaseName(chosenStudy);
+    upload.caseId = studyName;
+    if (byStudy.size > 1) {
+      upload.notes.push(`Using study ${studyName}. Pick a single study folder to choose another.`);
+    }
   }
 
-  // Optional roles never block: keep one preferred file, mark the rest unused.
+  // Optional roles never block: keep one preferred file from the chosen study.
   for (const role of SCAN_ORDER.filter((name) => !SCAN_ROLES[name].required)) {
     const matches = editable().filter((item) => item.role === role);
-    if (matches.length <= 1) continue;
+    if (!matches.length) continue;
     const keep = preferOptionalItem(role, matches);
     for (const item of matches) {
       if (item !== keep) item.role = null;
-    }
-    if (keep) {
-      upload.notes.push(`We picked ${keep.file.name}. Change it below if that's wrong.`);
     }
   }
 
@@ -274,7 +296,6 @@ function autoResolveUploadRoles() {
     if (matches.length <= 1) continue;
     const keep = matches[0];
     for (const item of matches.slice(1)) item.role = null;
-    upload.notes.push(`We picked ${keep.file.name}. Change it below if that's wrong.`);
   }
 }
 
@@ -553,7 +574,7 @@ async function startViewer(id) {
   buildPanel(manifest);
   buildProximity(manifest);
   buildTumorCard(manifest);
-  buildPresetButtons();
+  buildPresetButtons(manifest);
 
   const canvas = document.querySelector("#view");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -1105,14 +1126,20 @@ function groupRank(name) {
   return index === -1 ? GROUP_ORDER.length : index;
 }
 
-function buildPresetButtons() {
+function buildPresetButtons(manifest) {
   const host = document.querySelector("#presets");
   host.replaceChildren();
+  const hasVessels = Boolean(manifest?.vessels);
   for (const preset of PRESETS) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.preset = preset.id;
     button.textContent = preset.label;
+    if (preset.id === "vessels" && !hasVessels) {
+      button.disabled = true;
+      button.title = "No vessel scan was uploaded for this case.";
+      button.classList.add("is-disabled");
+    }
     host.appendChild(button);
   }
 }

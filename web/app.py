@@ -99,16 +99,11 @@ def create_app(outputs_dir: Path | None = None, cases_dir: Path | None = None) -
             case_id = _safe_case_id(request.form.get("case_id") or _guess_case_id())
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
-        with _BUILDING_LOCK:
-            if case_id in _BUILDING:
-                return jsonify({"error": "This scan is already being built. Please wait for it to finish."}), 409
-            _BUILDING.add(case_id)
         try:
             return _enqueue_case(app, case_id)
-        except Exception:
-            with _BUILDING_LOCK:
-                _BUILDING.discard(case_id)
-            raise
+        except Exception as exc:
+            logger.exception("upload failed for %s", case_id)
+            return jsonify({"error": str(exc)}), 400
 
     @app.get("/api/cases/<case_id>/job")
     def case_job(case_id: str):
@@ -269,69 +264,117 @@ def create_app(outputs_dir: Path | None = None, cases_dir: Path | None = None) -
 
 def _enqueue_case(app: Flask, case_id: str):
     """Save the uploaded scans, validate the grid, and start a background build."""
-    dest = app.config["CASES"] / case_id
-    dest.mkdir(parents=True, exist_ok=True)
-    saved = {}
-    for suffix in (*_REQUIRED, "seg", "synthseg"):
-        upload = request.files.get(suffix)
-        if upload is None or not upload.filename:
-            continue
-        saved[suffix] = _save_nifti(upload, dest, suffix)
-    missing = [suffix for suffix in _REQUIRED if suffix not in saved]
-    if missing:
-        names = ", ".join(_ROLE_NAMES[suffix] for suffix in missing)
-        with _BUILDING_LOCK:
-            _BUILDING.discard(case_id)
-        return jsonify({"error": f"Missing scans: {names}"}), 400
-    if "seg" not in saved:
-        _write_empty_seg(saved["t1n"], dest / "seg.nii.gz")
+    case_id = _allocate_upload_case_id(app, case_id)
+    with _BUILDING_LOCK:
+        if case_id in _BUILDING:
+            return jsonify({"error": "This scan is already being built. Please wait for it to finish."}), 409
+        _BUILDING.add(case_id)
 
+    dest = app.config["CASES"] / case_id
+    warnings: list[str] = []
     try:
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / ".upload").write_text("upload\n", encoding="utf-8")
+        _clear_upload_role_files(dest)
+
+        saved: dict[str, Path] = {}
+        role_labels = {**_ROLE_NAMES, "seg": "tumor outline", "synthseg": "brain structure map"}
+        for suffix in (*_REQUIRED, "seg", "synthseg"):
+            uploads = [item for item in request.files.getlist(suffix) if item and item.filename]
+            if not uploads:
+                continue
+            if len(uploads) > 1:
+                used = Path(str(uploads[0].filename).replace("\\", "/")).name
+                warnings.append(
+                    f"Several files were sent as {role_labels.get(suffix, suffix)}; using {used}."
+                )
+            saved[suffix] = _save_nifti(uploads[0], dest, suffix)
+
+        missing = [suffix for suffix in _REQUIRED if suffix not in saved]
+        if missing:
+            names = ", ".join(_ROLE_NAMES[suffix] for suffix in missing)
+            return jsonify({"error": f"Missing scans: {names}"}), 400
+
+        if "seg" not in saved:
+            _write_empty_seg(saved["t1n"], dest / "seg.nii.gz")
+
         from recon.io import validate_case_grid
 
         validate_case_grid(dest)
-    except (FileNotFoundError, ValueError) as exc:
-        with _BUILDING_LOCK:
-            _BUILDING.discard(case_id)
-        return jsonify({"error": str(exc)}), 400
 
-    from recon.progress import BuildProgress
+        from recon.progress import BuildProgress
 
-    anatomy = _form_flag("anatomy", default=True)
-    tracts = _form_flag("tracts", default=False)
-    model, checkpoint = _upload_model()
-    synthseg = saved.get("synthseg")
-    outputs = app.config["OUTPUTS"]
-    progress = BuildProgress()
-    with _JOBS_LOCK:
-        _JOBS[case_id] = progress
-    thread = threading.Thread(
-        target=_run_build_job,
-        kwargs={
-            "case_id": case_id,
-            "dest": dest,
-            "outputs": outputs,
-            "anatomy": anatomy,
-            "tracts": tracts,
-            "checkpoint": checkpoint,
-            "model": model,
-            "synthseg": synthseg,
-            "progress": progress,
-        },
-        daemon=True,
-        name=f"build-{case_id}",
-    )
-    thread.start()
-    snap = progress.snapshot()
-    return jsonify(
-        {
+        anatomy = _form_flag("anatomy", default=True)
+        tracts = _form_flag("tracts", default=False)
+        model, checkpoint = _upload_model()
+        synthseg = saved.get("synthseg")
+        outputs = app.config["OUTPUTS"]
+        progress = BuildProgress()
+        with _JOBS_LOCK:
+            _JOBS[case_id] = progress
+        thread = threading.Thread(
+            target=_run_build_job,
+            kwargs={
+                "case_id": case_id,
+                "dest": dest,
+                "outputs": outputs,
+                "anatomy": anatomy,
+                "tracts": tracts,
+                "checkpoint": checkpoint,
+                "model": model,
+                "synthseg": synthseg,
+                "progress": progress,
+            },
+            daemon=True,
+            name=f"build-{case_id}",
+        )
+        thread.start()
+        snap = progress.snapshot()
+        payload = {
             "case_id": case_id,
             "job": f"/api/cases/{case_id}/job",
             "status": snap["status"],
             "stage": snap["stage"],
             "viewer": f"/viewer?case={case_id}",
         }
-    ), 202
+        if warnings:
+            payload["warnings"] = warnings
+        return jsonify(payload), 202
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    finally:
+        # Keep the id locked while a background job runs; only release on failure
+        # paths that never started the worker (no entry in _JOBS yet).
+        with _JOBS_LOCK:
+            started = case_id in _JOBS
+        if not started:
+            with _BUILDING_LOCK:
+                _BUILDING.discard(case_id)
+
+
+def _allocate_upload_case_id(app: Flask, case_id: str) -> str:
+    """Reuse prior upload folders; never write into an existing source case."""
+    cases = app.config["CASES"]
+    dest = cases / case_id
+    if not dest.exists() or (dest / ".upload").is_file():
+        return case_id
+    candidate = f"{case_id}_upload"
+    index = 2
+    while True:
+        path = cases / candidate
+        if not path.exists() or (path / ".upload").is_file():
+            return candidate
+        candidate = f"{case_id}_upload{index}"
+        index += 1
+
+
+def _clear_upload_role_files(dest: Path) -> None:
+    """Drop stale role files so .nii and .nii.gz never mix on reuse."""
+    for suffix in (*_REQUIRED, "seg", "synthseg"):
+        for ext in (".nii", ".nii.gz"):
+            path = dest / f"{suffix}{ext}"
+            if path.is_file():
+                path.unlink()
 
 
 def _run_build_job(
@@ -411,9 +454,17 @@ def _guess_case_id() -> str:
 
 def _save_nifti(storage, dest: Path, suffix: str) -> Path:
     filename = (storage.filename or "").lower()
+    display = Path(str(storage.filename or suffix).replace("\\", "/")).name or f"{suffix}.nii.gz"
+    if not (filename.endswith(".nii") or filename.endswith(".nii.gz")):
+        raise ValueError(f"{display} is not a NIfTI file (.nii or .nii.gz).")
     ext = ".nii.gz" if filename.endswith(".nii.gz") else ".nii"
     path = dest / f"{suffix}{ext}"
     storage.save(path)
+    try:
+        nib.load(str(path))
+    except Exception as exc:
+        path.unlink(missing_ok=True)
+        raise ValueError(f"{display} is not a valid NIfTI file (corrupt or unreadable).") from exc
     return path
 
 

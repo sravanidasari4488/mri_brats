@@ -65,7 +65,7 @@ const SCAN_ROLES = {
 };
 const SCAN_ORDER = ["t2f", "t1n", "t1c", "t2w", "seg", "synthseg"];
 const REQUIRED_SCANS = SCAN_ORDER.filter((role) => SCAN_ROLES[role].required);
-const upload = { files: [], folder: null, caseId: null, skipped: 0, dicom: false };
+const upload = { files: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] };
 
 setupUpload();
 catalogReady = loadCatalog();
@@ -91,7 +91,8 @@ function setupUpload() {
   document.querySelector("#pick-folder").addEventListener("click", () => folderInput.click());
   document.querySelector("#pick-files").addEventListener("click", () => filesInput.click());
   document.querySelector("#scan-clear").addEventListener("click", () => {
-    Object.assign(upload, { files: [], folder: null, caseId: null, skipped: 0, dicom: false });
+    Object.assign(upload, { files: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] });
+    clearUploadWarnings();
     renderScanReview();
   });
   folderInput.addEventListener("change", () => {
@@ -167,9 +168,10 @@ async function addScanFiles(files, folder) {
   if (folder) upload.folder = folder;
   for (const file of nifti) {
     const duplicate = upload.files.some((item) => item.file.name === file.name && item.file.size === file.size);
-    if (!duplicate) upload.files.push({ file, role: null, manual: false });
+    if (!duplicate) upload.files.push({ file, role: null, manual: false, note: null });
   }
   status.textContent = "";
+  clearUploadWarnings();
   if (upload.files.length) {
     status.textContent = "Checking the files…";
     try {
@@ -183,12 +185,97 @@ async function addScanFiles(files, folder) {
         if (!item.manual) item.role = payload.roles[index] || null;
       });
       upload.caseId = payload.case_id;
+      autoResolveUploadRoles();
       status.textContent = "";
     } catch (error) {
       status.textContent = `Could not read the file names: ${error.message}`;
     }
   }
   renderScanReview();
+}
+
+function fileStem(name) {
+  const lower = String(name || "").toLowerCase();
+  if (lower.endsWith(".nii.gz")) return lower.slice(0, -7);
+  if (lower.endsWith(".nii")) return lower.slice(0, -4);
+  return lower;
+}
+
+function studyFolderKey(file) {
+  const rel = String(file.webkitRelativePath || file.name || "").replace(/\\/g, "/");
+  const parts = rel.split("/").filter(Boolean);
+  if (parts.length >= 2) return parts.slice(0, -1).join("/");
+  return "";
+}
+
+function preferOptionalItem(role, items) {
+  if (!items.length) return null;
+  if (role === "seg") {
+    const exact = items.find((item) => fileStem(item.file.name) === "seg");
+    if (exact) return exact;
+    const brats = items.find((item) => /(?:^|_)seg$/i.test(fileStem(item.file.name)));
+    if (brats) return brats;
+  }
+  if (role === "synthseg") {
+    const raw = items.find((item) => /synthseg_raw/i.test(item.file.name));
+    if (raw) return raw;
+    const plain = items.find((item) => /synthseg/i.test(item.file.name) && !/tissue/i.test(item.file.name));
+    if (plain) return plain;
+  }
+  return items[0];
+}
+
+function autoResolveUploadRoles() {
+  upload.notes = [];
+  const editable = () => upload.files.filter((item) => !item.manual);
+
+  // Prefer one complete study when several folders are present.
+  const byStudy = new Map();
+  for (const item of editable()) {
+    if (!REQUIRED_SCANS.includes(item.role)) continue;
+    const key = studyFolderKey(item.file);
+    if (!byStudy.has(key)) byStudy.set(key, []);
+    byStudy.get(key).push(item);
+  }
+  let chosenStudy = null;
+  for (const [key, items] of byStudy) {
+    const roles = new Set(items.map((item) => item.role).filter(Boolean));
+    if (REQUIRED_SCANS.every((role) => roles.has(role))) {
+      chosenStudy = key;
+      break;
+    }
+  }
+  if (chosenStudy !== null && byStudy.size > 1) {
+    const keep = new Set(byStudy.get(chosenStudy));
+    for (const item of editable()) {
+      if (!REQUIRED_SCANS.includes(item.role)) continue;
+      if (!keep.has(item)) item.role = null;
+    }
+    const label = chosenStudy || upload.folder || "this folder";
+    upload.notes.push(`Using scans from ${label}. Other studies were set to Not used.`);
+  }
+
+  // Optional roles never block: keep one preferred file, mark the rest unused.
+  for (const role of SCAN_ORDER.filter((name) => !SCAN_ROLES[name].required)) {
+    const matches = editable().filter((item) => item.role === role);
+    if (matches.length <= 1) continue;
+    const keep = preferOptionalItem(role, matches);
+    for (const item of matches) {
+      if (item !== keep) item.role = null;
+    }
+    if (keep) {
+      upload.notes.push(`We picked ${keep.file.name}. Change it below if that's wrong.`);
+    }
+  }
+
+  // Required duplicates after study pick: keep the first, clear the rest.
+  for (const role of REQUIRED_SCANS) {
+    const matches = editable().filter((item) => item.role === role);
+    if (matches.length <= 1) continue;
+    const keep = matches[0];
+    for (const item of matches.slice(1)) item.role = null;
+    upload.notes.push(`We picked ${keep.file.name}. Change it below if that's wrong.`);
+  }
 }
 
 function renderScanReview() {
@@ -208,8 +295,8 @@ function renderScanReview() {
     const matches = byRole(role);
     if (!info.required && !matches.length) continue;
     const li = document.createElement("li");
-    li.className = matches.length === 1 ? "found" : matches.length > 1 ? "conflict" : "missing";
-    const mark = matches.length === 1 ? "✓" : matches.length > 1 ? "!" : "✗";
+    li.className = matches.length ? "found" : "missing";
+    const mark = matches.length ? "✓" : "✗";
     const title = document.createElement("strong");
     title.textContent = `${mark} ${info.name}`;
     const detail = document.createElement("span");
@@ -231,7 +318,8 @@ function renderScanReview() {
       const row = document.createElement("label");
       row.className = "scan-row";
       const name = document.createElement("span");
-      name.textContent = item.file.name;
+      const rel = item.file.webkitRelativePath || item.file.name;
+      name.textContent = rel;
       const select = document.createElement("select");
       select.append(new Option(item.role ? "Not used" : "Not sure / not used", ""));
       for (const role of SCAN_ORDER) select.append(new Option(SCAN_ROLES[role].name, role));
@@ -247,35 +335,47 @@ function renderScanReview() {
   }
 
   const missing = REQUIRED_SCANS.filter((role) => byRole(role).length === 0);
-  const conflicts = SCAN_ORDER.filter((role) => byRole(role).length > 1);
   const messages = [];
   if (upload.dicom) {
-    messages.push(
-      "Some files are DICOM (.dcm), the format that comes straight from the scanner or a hospital CD. " +
-        "This viewer needs NIfTI files (.nii or .nii.gz). Ask the hospital for NIfTI, or convert the folder with a tool such as dcm2niix."
-    );
+    messages.push("DICOM isn't supported here. Please use .nii or .nii.gz files.");
   }
+  for (const note of upload.notes || []) messages.push(note);
   if (missing.length && upload.files.length) {
-    messages.push(
-      `Still needed: ${missing.map((role) => SCAN_ROLES[role].name).join(", ")}. ` +
-        "If one of the files above is that scan, pick it from its menu. Otherwise add the missing file."
-    );
+    messages.push(`Missing: ${missing.map((role) => SCAN_ROLES[role].name).join(", ")}`);
   }
-  if (conflicts.length) {
-    messages.push(
-      `More than one file is marked as ${conflicts.map((role) => SCAN_ROLES[role].name).join(" and ")}. ` +
-        "Set the extra file to “Not used”."
-    );
-  }
-  if (upload.skipped) {
+  if (upload.skipped && !upload.dicom) {
     messages.push(`Skipped ${upload.skipped} file${upload.skipped === 1 ? "" : "s"} that ${upload.skipped === 1 ? "is" : "are"} not an MRI volume.`);
   }
-  if (!missing.length && !conflicts.length && upload.files.length) {
+  if (!missing.length && upload.files.length) {
     messages.unshift("All four scans found. You can build the 3D model.");
   }
   hint.textContent = messages.join(" ");
-  hint.className = !missing.length && !conflicts.length && upload.files.length ? "ok" : "";
-  submit.disabled = Boolean(missing.length || conflicts.length || !upload.files.length);
+  hint.className = !missing.length && upload.files.length ? "ok" : (upload.notes || []).length ? "note" : "";
+  submit.disabled = Boolean(missing.length || !upload.files.length);
+}
+
+function clearUploadWarnings() {
+  const host = document.querySelector("#upload-warnings");
+  if (!host) return;
+  host.hidden = true;
+  host.replaceChildren();
+}
+
+function showUploadWarnings(warnings) {
+  const host = document.querySelector("#upload-warnings");
+  if (!host) return;
+  const list = (warnings || []).filter(Boolean);
+  if (!list.length) {
+    clearUploadWarnings();
+    return;
+  }
+  host.hidden = false;
+  host.replaceChildren();
+  for (const text of list) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    host.append(p);
+  }
 }
 
 async function onUpload(event) {
@@ -291,12 +391,15 @@ async function onUpload(event) {
   body.set("anatomy", form.anatomy.checked ? "1" : "0");
   if (form.tracts.checked) body.set("tracts", "1");
   submit.disabled = true;
+  clearUploadWarnings();
   renderJobProgress(null);
   status.textContent = "Starting reconstruction…";
   try {
     const response = await fetch("/api/cases", { method: "POST", body });
     const payload = await readJson(response);
     if (!response.ok) throw new Error(payload.error || response.statusText);
+    if (payload.case_id) upload.caseId = payload.case_id;
+    showUploadWarnings(payload.warnings);
     if (payload.status === "done" && payload.viewer) {
       status.textContent = "Done. Opening the 3D view…";
       location.href = payload.viewer;
@@ -305,7 +408,8 @@ async function onUpload(event) {
     const jobUrl = payload.job || `/api/cases/${encodeURIComponent(payload.case_id)}/job`;
     const done = await pollJob(jobUrl, status);
     status.textContent = "Done. Opening the 3D view…";
-    location.href = done.viewer || payload.viewer || `/viewer?case=${encodeURIComponent(payload.case_id)}`;
+    const caseId = done.case_id || payload.case_id || upload.caseId;
+    location.href = done.viewer || payload.viewer || `/viewer?case=${encodeURIComponent(caseId)}`;
   } catch (error) {
     status.textContent = error.message;
     submit.disabled = false;

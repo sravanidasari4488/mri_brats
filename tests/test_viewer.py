@@ -372,7 +372,7 @@ def test_viewer_page_has_groups_clipping_and_tract_note():
     assert 'id="tour-start"' in html
     page = create_app().test_client().get("/viewer")
     assert page.status_code == 200
-    assert b"viewer.js?v=anatomy1" in page.data
+    assert b"viewer.js?v=upload2" in page.data
     assert b'id="job-progress"' in page.data
     assert b'id="anatomy-warning"' in page.data
     assert b'id="anatomy-method-note"' in page.data
@@ -534,15 +534,19 @@ def test_file_names_are_matched_to_scans():
         # BraTS 2020
         "BraTS20_Training_002_flair.nii": "t2f", "BraTS20_Training_002_t1.nii": "t1n",
         "BraTS20_Training_002_t1ce.nii": "t1c", "BraTS20_Training_002_t2.nii": "t2w",
-        "BraTS20_Training_002_seg.nii": "seg",
+        "BraTS20_Training_002_seg.nii": "seg", "seg.nii.gz": "seg",
         # BraTS 2021+
         "BraTS-GLI-00001-000-t2f.nii.gz": "t2f", "BraTS-GLI-00001-000-t1n.nii.gz": "t1n",
         "BraTS-GLI-00001-000-t1c.nii.gz": "t1c", "BraTS-GLI-00001-000-t2w.nii.gz": "t2w",
         # Scanner / BIDS style
         "sub-01_ses-1_FLAIR.nii.gz": "t2f", "sub-01_T1w.nii.gz": "t1n", "sub-01_ce-gd_T1w.nii.gz": "t1c",
         "T1 post contrast.nii": "t1c", "AX_T1_GD.nii.gz": "t1c", "sub-01_T2w.nii.gz": "t2w",
-        "patient_synthseg.nii.gz": "synthseg", "folder/sub/T2_FLAIR.nii.gz": "t2f",
+        "patient_synthseg.nii.gz": "synthseg", "synthseg_raw.nii.gz": "synthseg",
+        "folder/sub/T2_FLAIR.nii.gz": "t2f",
         "notes.nii.gz": None, "DWI_b1000.nii.gz": None,
+        # Derived products must not claim a role
+        "brain_mask.nii.gz": None, "wt_prob.nii.gz": None, "vessels_mra.nii.gz": None,
+        "pred_seg.nii.gz": None, "anatomy_seg.nii.gz": None, "synthseg_tissue.nii.gz": None,
     }
     wrong = {name: identify_modality(name) for name, role in expected.items() if identify_modality(name) != role}
     assert not wrong, wrong
@@ -551,6 +555,67 @@ def test_file_names_are_matched_to_scans():
     names = ["BraTS20_Training_002_flair.nii", "BraTS20_Training_002_t1.nii"]
     assert guess_case_id(names) == "BraTS20_Training_002"
     assert guess_case_id(["t1.nii.gz", "flair.nii.gz"]) == "scan"
+
+
+def test_upload_does_not_overwrite_existing_source_case(tmp_path=None):
+    import hashlib
+    import tempfile
+
+    root = Path(tmp_path) if tmp_path is not None else Path(tempfile.mkdtemp())
+    cases = root / "cases"
+    source = cases / "BraTS20_Training_002"
+    source.mkdir(parents=True)
+    original = {}
+    for suffix in ("t2f", "t1n", "t1c", "t2w", "seg"):
+        path = source / f"{suffix}.nii.gz"
+        data = np.full((4, 4, 4), 7 if suffix == "seg" else 3, np.float32)
+        nib.save(nib.Nifti1Image(data, np.eye(4)), path)
+        original[suffix] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    app = create_app(root / "outputs", cases)
+    calls = {}
+
+    def fake_build(case, **kwargs):
+        calls["case"] = str(case)
+        return {"case_id": Path(case).name}
+
+    import recon.scene as scene
+    import scripts.reconstruct as reconstruct
+
+    original_build = scene.build_scene
+    original_ckpt = reconstruct.default_checkpoint
+    scene.build_scene = fake_build
+    reconstruct.default_checkpoint = lambda: Path("checkpoint.pt")
+    try:
+        client = app.test_client()
+        buffers = {}
+        for suffix in ("t2f", "t1n", "t1c", "t2w"):
+            path = root / f"up_{suffix}.nii.gz"
+            nib.save(nib.Nifti1Image(np.ones((4, 4, 4), np.float32), np.eye(4)), path)
+            buffers[suffix] = io.BytesIO(path.read_bytes())
+        response = client.post(
+            "/api/cases",
+            data={
+                "case_id": "BraTS20_Training_002",
+                **{suffix: (buf, f"{suffix}.nii.gz") for suffix, buf in buffers.items()},
+            },
+        )
+        assert response.status_code == 202
+        assert response.json["case_id"] == "BraTS20_Training_002_upload"
+        job = _wait_job(client, response.json["job"])
+        assert job.json["status"] == "done"
+        assert job.json["case_id"] == "BraTS20_Training_002_upload"
+    finally:
+        scene.build_scene = original_build
+        reconstruct.default_checkpoint = original_ckpt
+
+    for suffix, digest in original.items():
+        path = source / f"{suffix}.nii.gz"
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    assert not (source / ".upload").exists()
+    upload_dir = cases / "BraTS20_Training_002_upload"
+    assert (upload_dir / ".upload").is_file()
+    assert Path(calls["case"]).name == "BraTS20_Training_002_upload"
 
 
 def test_identify_endpoint_and_plain_missing_message(tmp_path=None):
@@ -594,7 +659,11 @@ def test_upload_page_guides_without_modality_jargon():
     assert "(t2f)" not in html and "(t1n)" not in html
     assert "/api/identify" in script and "webkitGetAsEntry" in script
     assert "T1 with contrast" in script and "DICOM" in script
+    assert "DICOM isn't supported here" in script
+    assert "autoResolveUploadRoles" in script
+    assert "We picked" in script
     assert 'id="job-progress"' in html
+    assert 'id="upload-warnings"' in html
     assert "Loading" in script and "Meshing" in script
 
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CerebraVision viewer</title>
   <link rel="icon" type="image/png" href="/static/favicon.png">
-  <link rel="stylesheet" href="/static/viewer.css?v=cerebra4">
+  <link rel="stylesheet" href="/static/viewer.css?v=upload2">
   <script type="importmap">
     {
       "imports": {
@@ -57,6 +57,7 @@
       </details>
       <button type="submit" id="upload-submit" class="btn btn-primary" disabled>Build 3D model</button>
       <p id="upload-status" role="status"></p>
+      <div id="upload-warnings" class="upload-warnings" hidden></div>
       <div id="job-progress" hidden>
         <div class="job-bar" aria-hidden="true"><span id="job-bar-fill"></span></div>
         <ol id="job-stages"></ol>
@@ -249,6 +250,6 @@
     </nav>
     <p>Research and education prototype. Not a medical device. Not for diagnosis or treatment decisions.</p>
   </footer>
-  <script type="module" src="/static/viewer.js?v=anatomy1"></script>
+  <script type="module" src="/static/viewer.js?v=upload2"></script>
 </body>
 </html>

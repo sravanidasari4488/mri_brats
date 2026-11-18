@@ -44,22 +44,42 @@ ROLE_LABELS: dict[str, str] = {
 
 _CONTRAST_WORDS = {"c", "ce", "gd", "gad", "gado", "post", "contrast", "enhanced", "plus"}
 _ROLE_TOKENS = {
-    "synthseg": {"synthseg", "aseg"},
-    SEG_SUFFIX: {"seg", "segmentation", "mask", "label", "labels", "gt", "truth"},
+    "synthseg": {"synthseg", "aseg", "synthsegraw"},
+    SEG_SUFFIX: {"seg", "segmentation", "label", "labels", "gt", "truth"},
     "t2f": {"flair", "t2f", "t2flair"},
     "t1c": {"t1c", "t1ce", "t1gd", "t1post", "t1contrast", "t1wce", "t1gad"},
     "t2w": {"t2", "t2w"},
     "t1n": {"t1", "t1n", "t1w", "t1native", "mprage"},
 }
+# Derived products / previews — never treat as an upload role.
+_EXCLUDE_NAME_PARTS = (
+    "brain_mask",
+    "wt_prob",
+    "prob",
+    "vessels",
+    "mra",
+    "mrv",
+    "tract",
+    "anatomy_seg",
+    "pred_seg",
+    "synthseg_tissue",
+    "pred",
+    "overlay",
+    "preview",
+)
+_MASK_BLOCKERS = {"brain", "pred", "anatomy", "wt"}
 
 
-def _name_tokens(filename: str) -> list[str]:
+def _stem_name(filename: str) -> str:
     name = Path(str(filename).replace("\\", "/")).name.lower()
     for ext in (".nii.gz", ".nii"):
         if name.endswith(ext):
-            name = name[: -len(ext)]
-            break
-    return [token for token in re.split(r"[^a-z0-9]+", name) if token]
+            return name[: -len(ext)]
+    return name
+
+
+def _name_tokens(filename: str) -> list[str]:
+    return [token for token in re.split(r"[^a-z0-9]+", _stem_name(filename)) if token]
 
 
 def identify_modality(filename: str) -> str | None:
@@ -70,11 +90,28 @@ def identify_modality(filename: str) -> str | None:
     2020 and 2021+ names, the processed ``flair/t1/t1c/t2/mask`` layout, and
     scanner-style names such as ``T1_post_contrast`` or ``sub-01_T2w``.
     """
+    stem = _stem_name(filename)
+    if any(part in stem for part in _EXCLUDE_NAME_PARTS):
+        return None
+    if "tissue" in stem:
+        return None
+
     tokens = _name_tokens(filename)
     present = set(tokens)
-    for role in ("synthseg", SEG_SUFFIX, "t2f", "t1c"):
-        if present & _ROLE_TOKENS[role]:
-            return role
+
+    if present & _ROLE_TOKENS["synthseg"] or "synthseg_raw" in stem:
+        return "synthseg"
+
+    if present & _ROLE_TOKENS[SEG_SUFFIX]:
+        return SEG_SUFFIX
+    # Plain "mask" only when it is not a brain / pred / anatomy / WT mask.
+    if "mask" in present and not (present & _MASK_BLOCKERS) and "brain" not in stem:
+        return SEG_SUFFIX
+
+    if present & _ROLE_TOKENS["t2f"]:
+        return "t2f"
+    if present & _ROLE_TOKENS["t1c"]:
+        return "t1c"
     if present & {"t1", "t1w"} and present & _CONTRAST_WORDS:
         return "t1c"
     for role in ("t2w", "t1n"):

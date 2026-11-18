@@ -305,6 +305,19 @@ label.check {
 .scan-row span { word-break: break-all; }
 #scan-hint { color: var(--amber); font-size: 13px; }
 #scan-hint.ok { color: #35e0a0; }
+#scan-hint.note { color: var(--muted); }
+.upload-warnings {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  background: rgba(255, 165, 58, 0.08);
+  border: 1px solid rgba(255, 165, 58, 0.35);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13px;
+}
+.upload-warnings p { margin: 0; }
 #advanced summary {
   cursor: pointer;
   color: var(--muted);

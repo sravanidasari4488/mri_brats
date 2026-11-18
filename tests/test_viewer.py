@@ -248,10 +248,10 @@ def test_api_lists_brats_and_real_cases_without_paths(tmp_path=None):
     assert real_row["thick_slices"] is True
     assert real_row["preview"] is None
 
-    home_html = (ROOT / "web" / "static" / "home.html").read_text(encoding="utf-8")
-    assert "Uploaded scan" in home_html
-    assert "Patient scan (de-identified)" in home_html
-    assert "BraTS dataset" in home_html
+    gallery_js = (ROOT / "web" / "static" / "gallery-section.js").read_text(encoding="utf-8")
+    assert "Uploaded scan" in gallery_js
+    assert "Patient scan (de-identified)" in gallery_js
+    assert "BraTS dataset" in gallery_js
     from web.app import _case_kind
 
     assert _case_kind("BraTS20_Training_001") == "brats"
@@ -275,12 +275,13 @@ def test_home_and_viewer_routes():
     client = create_app().test_client()
     home = client.get("/")
     assert home.status_code == 200
-    assert b"Research and education prototype. Not a medical device. Not for diagnosis or treatment decisions." in home.data
-    assert b"/api/cases" in home.data
-    assert b"Open a scan" in home.data
-    home_html = (ROOT / "web" / "static" / "home.html").read_text(encoding="utf-8")
-    assert "/api/cases" in home_html
-    assert "No tumor detected" in home_html
+    assert b"CerebraVision" in home.data
+    assert b"See the tumor" in home.data
+    assert b"Built cases" in home.data
+    assert b"/static/gallery-section.js" in home.data
+    gallery_js = (ROOT / "web" / "static" / "gallery-section.js").read_text(encoding="utf-8")
+    assert "/api/cases" in gallery_js
+    assert "No tumor detected" in gallery_js
 
     viewer = client.get("/viewer")
     assert viewer.status_code == 200

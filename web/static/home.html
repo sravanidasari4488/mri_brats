@@ -3,140 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BraTS brain map</title>
-  <link rel="stylesheet" href="/static/home.css">
+  <title>CerebraVision: a brain MRI research viewer</title>
+  <meta name="description" content="See a brain tumor in 3D with its volume, location and how far each number can be trusted. A research prototype using public BraTS demo cases.">
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/landing.css">
+  <link rel="stylesheet" href="/static/gallery-section.css">
+  <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js"}}</script>
 </head>
-<body>
-  <main class="home">
-    <header class="hero">
-      <h1>BraTS brain map</h1>
-      <p class="lede">A 3D map of one patient's brain and tumor, built automatically from their MRI.</p>
-      <p class="cta">
-        <a class="button" href="/viewer">Open a scan</a>
-      </p>
-    </header>
+<body class="intro-on">
+  <p class="research-banner" role="note">Research prototype, not for diagnosis</p>
+  <div class="intro" aria-hidden="true"><span class="intro-word">CerebraVision</span><div class="intro-line"></div></div>
+  <header class="nav" id="top">
+    <a class="brand" href="#top" aria-label="CerebraVision, home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>CerebraVision</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#demo-cases">Demo cases</a>
+      <a href="#built-cases">Built cases</a>
+      <a href="#limits">Limits</a>
+      <a class="btn btn-small" href="/viewer">Open the viewer</a>
+    </nav>
+  </header>
 
-    <section class="gallery" aria-labelledby="gallery-heading">
-      <h2 id="gallery-heading">Built cases</h2>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Brain tumor MRI &middot; research prototype</p>
+        <h1>See the tumor <em>in the context</em> of the brain.</h1>
+        <p class="lede">Open a public BraTS demo case. Get a 3D model of the tumor, its volume in millilitres, where it sits, and an honest note on how far each number can be trusted.</p>
+        <div class="cta-row">
+          <a class="btn" href="/viewer">Open the viewer</a>
+          <a class="btn btn-ghost" href="#demo-cases">Try a demo case</a>
+        </div>
+      </div>
+      <div class="hero-stage">
+        <div id="brain" role="img" aria-label="A slowly turning artificial 3D brain with an illustrative glowing tumor."></div>
+        <p class="stage-cap">Illustrative artificial model, generated in code. Not patient data. Move the mouse to tilt.</p>
+      </div>
+    </section>
+
+    <section class="shot">
+      <figure class="hero-shot">
+        <img src="/static/img/hero.png" width="1080" height="868" loading="lazy" alt="The viewer: a glass 3D brain with the tumor regions inside it, above three MRI slice views with the tumor outlined.">
+        <figcaption>Inside the viewer: the 3D brain above the axial, coronal and sagittal MRI slices, with the tumor outlined on each.</figcaption>
+      </figure>
+    </section>
+
+    <section class="stats" aria-label="At a glance">
+      <div><strong>4</strong><span>MRI sequences read: FLAIR, T1, T1 with contrast, T2</span></div>
+      <div><strong>3</strong><span>tumor regions outlined: necrosis, swelling, enhancing</span></div>
+      <div><strong>mL</strong><span>volume for each region, with a size sanity check</span></div>
+      <div><strong>QC</strong><span>every location claim is checked, or withheld</span></div>
+    </section>
+
+    <section class="section" id="features">
+      <h2>Built to be explored, and to be questioned</h2>
+      <p class="section-lede">The viewer shows one scan at a time, in 3D and on the original MRI, side by side.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>3D and slices, linked</h3>
+          <p>Click a point on the 3D model and the axial, coronal and sagittal slices jump to it. The tumor outline follows on every slice.</p>
+        </article>
+        <article class="card">
+          <h3>A guided tour</h3>
+          <p>A short flythrough takes you from the raw sequences to the segmented tumor, its volume and its neighbours, with captions written from the case's own numbers.</p>
+        </article>
+        <article class="card">
+          <h3>Structure explorer</h3>
+          <p>Search for a structure, isolate it, fade the rest, and see how far it is from the tumor. Keyboard shortcuts keep it quick.</p>
+        </article>
+        <article class="card">
+          <h3>An uncertainty view</h3>
+          <p>Compare the model mask with an expert second mask when available, and read Dice scores for whole tumor, core and enhancing regions.</p>
+        </article>
+        <article class="card">
+          <h3>Trust badges</h3>
+          <p>Registration quality, a size check against known tumors and an "unverified" label stay on screen. When the atlas does not line up, the location is withheld.</p>
+        </article>
+        <article class="card">
+          <h3>A one-page report</h3>
+          <p>Download the volumes, the key views and the caveats on a single page you can share.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section alt" id="demo-cases">
+      <h2>Try a public BraTS demo case</h2>
+      <p class="section-lede">Three finished reconstructions ship with this static demo. Upload of your own scan needs the trained model and a local run.</p>
+      <div class="grid demo-grid">
+        <a class="card demo-card" href="/viewer?case=BraTS20_Training_002">
+          <h3>BraTS20_Training_002</h3>
+          <p>Clear enhancing core with surrounding edema. Good starting case for the glass + tumor view.</p>
+          <span class="demo-link">Open case →</span>
+        </a>
+        <a class="card demo-card" href="/viewer?case=BraTS20_Training_004">
+          <h3>BraTS20_Training_004</h3>
+          <p>Larger whole-tumor volume. Useful for checking linked ACS slices and the second-mask Dice.</p>
+          <span class="demo-link">Open case →</span>
+        </a>
+        <a class="card demo-card" href="/viewer?case=BraTS20_Training_022">
+          <h3>BraTS20_Training_022</h3>
+          <p>Distinct enhancing tumor. Compare model and expert overlays side by side.</p>
+          <span class="demo-link">Open case →</span>
+        </a>
+      </div>
+      <div class="cta-row center">
+        <a class="btn" href="/viewer">Open the viewer</a>
+      </div>
+    </section>
+
+
+    <section class="section" id="built-cases">
+      <h2>Built cases</h2>
+      <p class="section-lede">Every reconstruction in this workspace: BraTS demo cases and de-identified patient scans. Open a case, or take the guided tour.</p>
       <p id="gallery-status" class="muted" role="status">Loading cases…</p>
-      <div id="case-gallery" class="case-grid"></div>
+      <div id="case-gallery" class="grid"></div>
+    </section>
+
+    <section class="section" id="limits">
+      <h2>What this is not</h2>
+      <div class="limits">
+        <p><strong>Not a diagnosis.</strong> It is a research prototype and must not be used to make medical decisions.</p>
+        <p><strong>Tested on BraTS, not on patients.</strong> Accuracy is measured on public BraTS cases that have expert outlines. On real scans without expert outlines, every result is a model estimate and is marked unverified.</p>
+        <p><strong>Location can be withheld.</strong> A poor atlas match, a tiny volume or a fragmented tumor all stop the viewer from naming a lobe.</p>
+      </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <nav class="footer-links">
-      <a href="/how-it-works">How it works</a>
-      <a href="/credits">Credits</a>
-    </nav>
-    <p>Research and education prototype. Not a medical device. Not for diagnosis or treatment decisions.</p>
+  <footer class="footer">
+    <p>Research prototype, not for diagnosis. Demo cases from the public BraTS dataset. <a href="/how-it-works">How it works</a> · <a href="/credits">Credits</a>.</p>
+    <p class="small">Check the BraTS data terms before publishing a hosted copy. Capstone project · Vellore Institute of Technology (Andhra Pradesh).</p>
   </footer>
-
-  <script>
-    (function () {
-      const gallery = document.getElementById("case-gallery");
-      const status = document.getElementById("gallery-status");
-
-      function formatVolume(cm3) {
-        const n = Number(cm3);
-        if (!Number.isFinite(n) || n === 0) return "No tumor detected";
-        return (Math.round(n * 10) / 10) + " cm³";
-      }
-
-      function card(caseRow) {
-        const id = caseRow.case_id;
-        const kindLabel = caseRow.kind === "real"
-          ? "Patient scan (de-identified)"
-          : caseRow.kind === "upload"
-            ? "Uploaded scan"
-            : "BraTS dataset";
-        const viewer = "/viewer?case=" + encodeURIComponent(id);
-        const tour = viewer + "&tour=1";
-        const article = document.createElement("article");
-        article.className = "case-card";
-
-        const media = document.createElement("a");
-        media.className = "case-preview";
-        media.href = viewer;
-        if (caseRow.preview) {
-          const img = document.createElement("img");
-          img.src = caseRow.preview;
-          img.alt = "Preview of " + id;
-          media.appendChild(img);
-        } else {
-          const placeholder = document.createElement("span");
-          placeholder.className = "preview-placeholder";
-          placeholder.textContent = "No preview";
-          media.appendChild(placeholder);
-        }
-
-        const body = document.createElement("div");
-        body.className = "case-body";
-
-        const title = document.createElement("h3");
-        const titleLink = document.createElement("a");
-        titleLink.href = viewer;
-        titleLink.textContent = id;
-        title.appendChild(titleLink);
-
-        const tag = document.createElement("span");
-        tag.className = "case-tag";
-        tag.textContent = kindLabel;
-
-        const meta = document.createElement("p");
-        meta.className = "case-meta";
-        const volumeText = formatVolume(caseRow.tumor_volume_cm3);
-        meta.textContent =
-          (volumeText === "No tumor detected" ? volumeText : "Tumor " + volumeText) +
-          " · " + String(caseRow.structure_count) + " structures";
-
-        body.appendChild(title);
-        body.appendChild(tag);
-        body.appendChild(meta);
-
-        if (caseRow.thick_slices) {
-          const note = document.createElement("p");
-          note.className = "case-note";
-          note.textContent = "Thick slices: tumor boundary is approximate";
-          body.appendChild(note);
-        }
-
-        const actions = document.createElement("p");
-        actions.className = "case-actions";
-        const open = document.createElement("a");
-        open.href = viewer;
-        open.textContent = "Open";
-        const guided = document.createElement("a");
-        guided.href = tour;
-        guided.textContent = "Guided tour";
-        actions.appendChild(open);
-        actions.appendChild(guided);
-        body.appendChild(actions);
-
-        article.appendChild(media);
-        article.appendChild(body);
-        return article;
-      }
-
-      fetch("/api/cases")
-        .then(function (response) {
-          if (!response.ok) throw new Error("Could not load cases");
-          return response.json();
-        })
-        .then(function (rows) {
-          gallery.replaceChildren();
-          if (!rows.length) {
-            status.textContent = "No built cases yet. Open a scan to build one.";
-            return;
-          }
-          status.textContent = "";
-          rows.forEach(function (row) {
-            gallery.appendChild(card(row));
-          });
-        })
-        .catch(function () {
-          status.textContent = "Could not load the case list.";
-        });
-    })();
-  </script>
+  <script type="module" src="/static/hero.js"></script>
+  <script src="/static/gallery-section.js" defer></script>
 </body>
 </html>

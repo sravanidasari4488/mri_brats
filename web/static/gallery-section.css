@@ -1,0 +1,128 @@
+/* Built-cases gallery — scoped under #built-cases; matches landing.css tokens. */
+
+#built-cases .muted {
+  color: var(--muted);
+  margin: 16px 0 0;
+}
+
+#built-cases #case-gallery.grid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+#built-cases .case-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+
+#built-cases .case-card:hover {
+  border-color: rgba(var(--ga), .65);
+  box-shadow: 0 0 40px rgba(var(--ga), .10);
+  transform: translateY(-3px);
+}
+
+#built-cases .case-preview {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+#built-cases .case-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#built-cases .preview-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#built-cases .case-body {
+  display: grid;
+  gap: 10px;
+  padding: 20px 22px 22px;
+  align-content: start;
+}
+
+#built-cases .case-body h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  word-break: break-all;
+  letter-spacing: -0.01em;
+}
+
+#built-cases .case-body h3 a {
+  color: var(--text);
+}
+
+#built-cases .case-body h3 a:hover {
+  color: var(--accent);
+}
+
+#built-cases .case-tag {
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(var(--ga), .12);
+  border: 1px solid rgba(var(--ga), .35);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#built-cases .case-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+#built-cases .case-note {
+  margin: 0;
+  color: var(--amber);
+  font-size: 13px;
+}
+
+#built-cases .case-actions {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#built-cases .case-actions a {
+  color: var(--accent);
+}
+
+#built-cases .case-actions a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  #built-cases #case-gallery.grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #built-cases .case-card {
+    transition: none;
+  }
+}

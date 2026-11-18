@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BraTS viewer</title>
-  <link rel="stylesheet" href="/static/viewer.css?v=anatomy1">
+  <title>CerebraVision viewer</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="stylesheet" href="/static/viewer.css?v=cerebra4">
   <script type="importmap">
     {
       "imports": {
@@ -15,16 +16,28 @@
   </script>
 </head>
 <body>
+  <header class="app-header" id="app-header">
+    <a class="brand" href="/" aria-label="CerebraVision, home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>CerebraVision</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/#built-cases">Built cases</a>
+      <a href="/how-it-works">How it works</a>
+      <a href="/credits">Credits</a>
+    </nav>
+  </header>
+
   <section id="upload-screen">
-    <form id="upload-form">
+    <form id="upload-form" class="upload-card">
       <h1>Open a scan</h1>
-      <p>Add the folder with the MRI scans. You don't need to know which file is which: we read the file names and show what we found.</p>
+      <p class="upload-lede">Add the folder with the MRI scans. You don't need to know which file is which: we read the file names and show what we found.</p>
       <div id="drop-zone" tabindex="0" role="button" aria-label="Add the scan folder">
         <strong>Drag the scan folder here</strong>
         <span>or</span>
         <div class="drop-buttons">
-          <button type="button" id="pick-folder">Choose folder</button>
-          <button type="button" id="pick-files">Choose files</button>
+          <button type="button" id="pick-folder" class="btn btn-secondary">Choose folder</button>
+          <button type="button" id="pick-files" class="btn btn-secondary">Choose files</button>
         </div>
         <small>MRI files end in .nii or .nii.gz</small>
       </div>
@@ -42,12 +55,13 @@
         <label class="check"><input name="anatomy" type="checkbox" checked> Show brain structures</label>
         <label class="check"><input name="tracts" type="checkbox"> Show nerve-fibre pathways (atlas estimate)</label>
       </details>
-      <button type="submit" id="upload-submit" disabled>Build 3D model</button>
+      <button type="submit" id="upload-submit" class="btn btn-primary" disabled>Build 3D model</button>
       <p id="upload-status" role="status"></p>
       <div id="job-progress" hidden>
         <div class="job-bar" aria-hidden="true"><span id="job-bar-fill"></span></div>
         <ol id="job-stages"></ol>
       </div>
+      <p class="browse-built"><a href="/#built-cases">Browse built cases</a></p>
     </form>
   </section>
 
@@ -56,55 +70,63 @@
     <p id="scene-loading" hidden role="status">Loading scene… 0%</p>
     <aside id="panel">
       <h1 id="case-title">Case</h1>
-      <p id="anatomy-method-note" hidden>Brain structures are atlas estimates for this case, not segmented from the scan.</p>
-      <p id="anatomy-warning" hidden></p>
-      <p id="tract-note" hidden>Tracts are atlas-estimated, not patient tractography.</p>
-      <div id="presets"></div>
-      <label class="label-mode">Colour scheme
-        <select id="colour-scheme">
-          <option value="freesurfer" selected>FreeSurfer</option>
-          <option value="atlas">Atlas</option>
-        </select>
-      </label>
-      <label class="label-mode">Labels
-        <select id="label-mode">
-          <option value="hover" selected>Hovered only</option>
-          <option value="all">All</option>
-          <option value="off">Off</option>
-        </select>
-      </label>
-      <label class="label-mode">Glass opacity
-        <input id="glass-opacity" type="range" min="0.05" max="1" step="0.01" value="0.7">
-      </label>
-      <label class="label-mode">Rim intensity
-        <input id="glass-intensity" type="range" min="0.2" max="3" step="0.05" value="1.35">
-      </label>
-      <label class="check"><input id="lobe-tint" type="checkbox"> Lobe tint</label>
-      <label class="check"><input id="auto-rotate" type="checkbox"> Auto-rotate</label>
-      <button id="screenshot" type="button">Save PNG</button>
-      <button id="tour-start" type="button">Tour</button>
-      <section id="tumor-card">
-        <h2>Tumor location</h2>
+      <p id="anatomy-method-note" class="callout callout-teal" hidden>Brain structures are atlas estimates for this case, not segmented from the scan.</p>
+      <p id="anatomy-warning" class="callout callout-amber" hidden></p>
+      <p id="tract-note" class="callout callout-amber" hidden>Tracts are atlas-estimated, not patient tractography.</p>
+      <section class="panel-card">
+        <h2 class="panel-kicker">View presets</h2>
+        <div id="presets" class="preset-group"></div>
+        <label class="label-mode">Colour scheme
+          <select id="colour-scheme">
+            <option value="freesurfer" selected>FreeSurfer</option>
+            <option value="atlas">Atlas</option>
+          </select>
+        </label>
+        <label class="label-mode">Labels
+          <select id="label-mode">
+            <option value="hover" selected>Hovered only</option>
+            <option value="all">All</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="label-mode">Glass opacity
+          <input id="glass-opacity" type="range" min="0.05" max="1" step="0.01" value="0.7">
+        </label>
+        <label class="label-mode">Rim intensity
+          <input id="glass-intensity" type="range" min="0.2" max="3" step="0.05" value="1.35">
+        </label>
+        <label class="check"><input id="lobe-tint" type="checkbox"> Lobe tint</label>
+        <label class="check"><input id="auto-rotate" type="checkbox"> Auto-rotate</label>
+        <div class="btn-row">
+          <button id="screenshot" type="button" class="btn btn-secondary">Save PNG</button>
+          <button id="tour-start" type="button" class="btn btn-primary">Tour</button>
+        </div>
+      </section>
+      <section id="tumor-card" class="panel-card">
+        <h2 class="panel-kicker">Tumor location</h2>
         <div id="tumor-location"></div>
-        <p id="blood-note" hidden></p>
+        <p id="blood-note" class="callout callout-amber" hidden></p>
       </section>
-      <label class="label-mode">Find structure
-        <input id="structure-search" type="search" placeholder="Type a name" autocomplete="off">
-      </label>
-      <section id="structure-card" hidden>
-        <header>
-          <h2 id="structure-card-title">Structure</h2>
-          <button type="button" id="structure-card-close" class="link">Close</button>
-        </header>
-        <dl id="structure-card-body"></dl>
+      <section class="panel-card">
+        <h2 class="panel-kicker">Structures</h2>
+        <label class="label-mode">Find structure
+          <input id="structure-search" type="search" placeholder="Type a name" autocomplete="off">
+        </label>
+        <section id="structure-card" hidden>
+          <header>
+            <h2 id="structure-card-title">Structure</h2>
+            <button type="button" id="structure-card-close" class="link">Close</button>
+          </header>
+          <dl id="structure-card-body"></dl>
+        </section>
+        <div id="groups"></div>
+        <p id="vessel-note" class="callout callout-teal" hidden></p>
+        <p id="vessel-blood-note" class="callout callout-amber" hidden></p>
       </section>
-      <div id="groups"></div>
-      <p id="vessel-note" hidden></p>
-      <p id="vessel-blood-note" hidden></p>
-      <section>
-        <h2>MRI slice</h2>
+      <section class="panel-card">
+        <h2 class="panel-kicker">MRI slice</h2>
         <p class="muted">The 2×2 panel matches this plane. Change sequence to recolour the 3D cut.</p>
-        <label>Sequence
+        <label class="label-mode">Sequence
           <select id="modality">
             <option value="flair">FLAIR</option>
             <option value="t1">T1</option>
@@ -114,12 +136,12 @@
         </label>
         <div id="clip-controls"></div>
       </section>
-      <section>
-        <h2>Tract proximity</h2>
+      <section class="panel-card">
+        <h2 class="panel-kicker">Tract proximity</h2>
         <div id="proximity"></div>
       </section>
-      <section id="vessel-proximity-section" hidden>
-        <h2>Vessel proximity</h2>
+      <section id="vessel-proximity-section" class="panel-card" hidden>
+        <h2 class="panel-kicker">Vessel proximity</h2>
         <div id="vessel-proximity"></div>
         <p id="vessel-proximity-note" class="muted">Automatic estimate for research use. Not for surgical planning.</p>
       </section>
@@ -131,7 +153,7 @@
         <p>Research and education prototype. Not a medical device. Not for diagnosis or treatment decisions.</p>
       </footer>
     </aside>
-    <section id="slices-panel">
+    <section id="slices-panel" class="slices-card">
       <header>
         <h2>Slices</h2>
         <div class="slice-orients" role="group" aria-label="Slice orientation">
@@ -214,9 +236,9 @@
         <p id="tour-text"></p>
       </div>
       <div class="tour-actions">
-        <button type="button" id="tour-back">Back</button>
-        <button type="button" id="tour-next">Next</button>
-        <button type="button" id="tour-exit">Exit</button>
+        <button type="button" id="tour-back" class="btn btn-secondary">Back</button>
+        <button type="button" id="tour-next" class="btn btn-primary">Next</button>
+        <button type="button" id="tour-exit" class="btn btn-secondary">Exit</button>
       </div>
     </div>
   </div>

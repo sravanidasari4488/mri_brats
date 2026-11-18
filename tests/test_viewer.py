@@ -405,15 +405,15 @@ def test_viewer_page_has_groups_clipping_and_tract_note():
     assert "hemorrhage" not in script.lower()
     assert b'value="hover" selected' in page.data
     css = (ROOT / "web" / "static" / "viewer.css").read_text(encoding="utf-8")
-    assert "color-scheme: light" in css
-    assert "background: #f4f6f8" in css
+    assert "color-scheme: dark" in css
+    assert "background: var(--bg)" in css or "--bg: #070817" in css
     assert "background: #14171a" not in css
     assert "body:has(#viewer:not([hidden])) > .site-footer" in css
     assert ".panel-footer" in css
     assert "calc(100vh - 64px)" not in css
-    assert "#viewer {" in css and "height: 100vh;" in css
+    assert "#viewer {" in css and "height: calc(100vh - var(--header-h));" in css
     assert "#wl-seq" in css
-    assert "color: #1c2430" in css
+    assert "color: var(--text)" in css
     assert "setClearColor(0x0b0f17)" in script
     assert "orientNormals" in script
     assert "structureName" in script

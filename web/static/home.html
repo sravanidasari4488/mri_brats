@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/static/favicon.png">
   <link rel="stylesheet" href="/static/landing.css">
   <link rel="stylesheet" href="/static/gallery-section.css">
-  <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js"}}</script>
+  <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js","three/addons/":"/static/vendor/three/addons/"}}</script>
 </head>
 <body class="intro-on">
   <p class="research-banner" role="note">Research prototype, not for diagnosis</p>
@@ -39,8 +39,8 @@
         </div>
       </div>
       <div class="hero-stage">
-        <div id="brain" role="img" aria-label="A slowly turning artificial 3D brain with an illustrative glowing tumor."></div>
-        <p class="stage-cap">Illustrative artificial model, generated in code. Not patient data. Move the mouse to tilt.</p>
+        <div id="brain" role="img" aria-label="A slowly turning 3D brain surface reconstructed from a public BraTS case, with its tumor glowing inside."></div>
+        <p class="stage-cap">Real reconstruction of public BraTS case BraTS20_Training_002, made by this pipeline. Move the mouse to tilt.</p>
       </div>
     </section>
 

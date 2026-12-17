@@ -8,3 +8,12 @@ caches/
 data/cases/04_ready/
 outputs/real/*/04_ready/*.nii.gz
 outputs/04_ready/*.nii.gz
+# Local uploads and scans (may contain real-patient data). Only the three sample BraTS cases are tracked.
+data/cases/*
+!data/cases/BraTS20_Training_002/
+!data/cases/BraTS20_Training_004/
+!data/cases/BraTS20_Training_022/
+outputs/*_upload/
+outputs/scan/
+outputs_backup_before_ui/
+reports/synthseg_diagnosis.txt/

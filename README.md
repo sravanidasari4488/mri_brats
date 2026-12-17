@@ -257,7 +257,7 @@ flowchart LR
     H --> I
 ```
 
-Values in [`configs/postprocess_abhinav_v3.yaml`](configs/postprocess_abhinav_v3.yaml) (chosen by `scripts/tune_postprocess.py`):
+Values in [`configs/postprocess_segresnet_v3.yaml`](configs/postprocess_segresnet_v3.yaml) (chosen by `scripts/tune_postprocess.py`):
 
 | Parameter | ET | TC | WT |
 | --- | --- | --- | --- |
@@ -363,9 +363,9 @@ pie showData title BraTS 2020 cases used (369 total)
 ABC/2 assumes the tumour is an ellipsoid. Real tumours are irregular, so counting voxels is far more accurate.
 
 <p align="center">
-  <img src="reports/qa_abhinav_v3/images/BraTS20_Training_002/axial.png" alt="Axial FLAIR slice with a green expert outline and a red AI outline around the tumour, closely matching" width="320">
+  <img src="reports/qa_segresnet_v3/images/BraTS20_Training_002/axial.png" alt="Axial FLAIR slice with a green expert outline and a red AI outline around the tumour, closely matching" width="320">
   <br>
-  <em>QA sheet example (case 002): green = expert outline, red = model outline. The full QA sheet is <code>reports/qa_abhinav_v3/index.html</code>.</em>
+  <em>QA sheet example (case 002): green = expert outline, red = model outline. The full QA sheet is <code>reports/qa_segresnet_v3/index.html</code>.</em>
 </p>
 
 ### Real-patient data and the domain gap
@@ -518,7 +518,7 @@ A DICOM study must contain all four sequences. If one is missing the app says wh
 ### Reconstruct one BraTS case
 
 ```bash
-python scripts/reconstruct.py --case path/to/BraTS20_Training_002 --model abhinav_v3
+python scripts/reconstruct.py --case path/to/BraTS20_Training_002 --model segresnet_v3
 python scripts/reconstruct.py --case path/to/case --tracts        # also mesh atlas tracts
 python scripts/reconstruct.py --case path/to/case --fast          # ~3x faster, fewer TTA views
 ```
@@ -528,13 +528,13 @@ Writes `scene.glb`, a NIfTI segmentation and `manifest.json` under `outputs/<cas
 Three sample cases are included in `data/cases/` (BraTS20_Training_002, 004 and 022), so you can try this without downloading BraTS:
 
 ```bash
-python scripts/reconstruct.py --case data/cases/BraTS20_Training_002 --model abhinav_v3
+python scripts/reconstruct.py --case data/cases/BraTS20_Training_002 --model segresnet_v3
 ```
 
 ### Rebuild all cases
 
 ```bash
-python scripts/build_all.py --model abhinav_v3
+python scripts/build_all.py --model segresnet_v3
 ```
 
 ### Real hospital studies (DICOM)
@@ -566,9 +566,9 @@ flowchart LR
 ### Tune post-processing and produce QA sheets
 
 ```bash
-python scripts/cache_probs.py --model abhinav_v3               # cache held-out probability maps
+python scripts/cache_probs.py --model segresnet_v3               # cache held-out probability maps
 python scripts/tune_postprocess.py                             # search thresholds / size filters
-python scripts/qa_report.py --model abhinav_v3                 # reports/qa_abhinav_v3/index.html
+python scripts/qa_report.py --model segresnet_v3                 # reports/qa_segresnet_v3/index.html
 ```
 
 Some scripts have default data paths pointing at the authors' Windows machines. Pass `--data-dir` / `--root` to override.

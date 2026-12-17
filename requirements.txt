@@ -1,0 +1,35 @@
+# Python 3.10 or newer.  Install:  pip install -r requirements.txt
+# Lower bounds are versions this project was run or tested with.
+# For exact reproducibility, run `pip freeze` in your working environment and pin from that.
+
+# Core
+numpy>=1.26
+scipy>=1.15
+scikit-image>=0.25
+pillow>=10
+matplotlib>=3.8
+PyYAML>=6
+
+# Medical imaging
+nibabel>=5.2
+pydicom>=3.0
+antspyx            # registration, N4 bias correction
+dipy               # SynthSeg parcellation
+
+# Deep learning (CPU works; GPU/MPS is faster. For CUDA builds install torch first from pytorch.org)
+torch
+monai
+
+# 3D geometry
+trimesh>=4.0
+networkx>=3.0
+
+# Web app
+Flask>=3.0
+Werkzeug>=3.0
+
+# Skull stripping (needs model weights; downloaded on first run)
+hd-bet
+
+# Tests
+pytest>=8

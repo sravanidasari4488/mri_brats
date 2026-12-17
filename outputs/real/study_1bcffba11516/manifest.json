@@ -1,7 +1,7 @@
 {
   "case_id": "study_1bcffba11516",
   "case_dir": "C:\\Users\\Sravani\\Desktop\\projects\\mri_brats\\outputs\\real\\study_1bcffba11516\\04_ready",
-  "model": "abhinav_v3",
+  "model": "segresnet_v3",
   "input_hash": "d9e9eaed38a23b66349b",
   "anatomy": true,
   "postprocess": {

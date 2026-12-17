@@ -14,8 +14,10 @@ import io
 import logging
 import os
 import re
+import shutil
 import sys
 import threading
+import uuid
 from pathlib import Path
 
 import nibabel as nib
@@ -61,7 +63,9 @@ def create_app(outputs_dir: Path | None = None, cases_dir: Path | None = None) -
     app = Flask(__name__, static_folder=str(Path(__file__).parent / "static"), static_url_path="/static")
     app.config["OUTPUTS"] = Path(outputs_dir) if outputs_dir else ROOT / "outputs"
     app.config["CASES"] = Path(cases_dir) if cases_dir else ROOT / "data" / "cases"
-    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024 * 1024
+    # A raw DICOM study is thousands of small files; Werkzeug caps multipart parts at 1000 by default.
+    app.config["MAX_FORM_PARTS"] = 200_000
     app.config["VOLUMES"] = {}
 
     @app.get("/")
@@ -113,7 +117,10 @@ def create_app(outputs_dir: Path | None = None, cases_dir: Path | None = None) -
     @app.post("/api/cases")
     def create_case():
         try:
-            case_id = _safe_case_id(request.form.get("case_id") or _guess_case_id())
+            if request.files.getlist("dicom"):
+                case_id = f"study_{uuid.uuid4().hex[:12]}"
+            else:
+                case_id = _safe_case_id(request.form.get("case_id") or _guess_case_id())
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         try:
@@ -294,8 +301,20 @@ def _enqueue_case(app: Flask, case_id: str):
         (dest / ".upload").write_text("upload\n", encoding="utf-8")
         _clear_upload_role_files(dest)
 
+        dicom_files = [item for item in request.files.getlist("dicom") if item and item.filename]
+        dicom_source: Path | None = None
+        if dicom_files:
+            from recon.dicom_upload import save_dicom_uploads
+
+            dicom_source = dest / "_dicom_src"
+            shutil.rmtree(dicom_source, ignore_errors=True)
+            if not save_dicom_uploads(dicom_files, dicom_source):
+                return jsonify({"error": "No readable DICOM files were uploaded."}), 400
+
         saved: dict[str, Path] = {}
         for suffix in (*_REQUIRED, *_OPTIONAL_UPLOAD):
+            if dicom_source is not None:
+                break
             uploads = [item for item in request.files.getlist(suffix) if item and item.filename]
             if not uploads:
                 continue
@@ -307,16 +326,17 @@ def _enqueue_case(app: Flask, case_id: str):
             saved[suffix] = _save_nifti(uploads[0], dest, suffix)
 
         missing = [suffix for suffix in _REQUIRED if suffix not in saved]
-        if missing:
+        if missing and dicom_source is None:
             names = ", ".join(_ROLE_NAMES[suffix] for suffix in missing)
             return jsonify({"error": f"Missing scans: {names}"}), 400
 
-        if "seg" not in saved:
-            _write_empty_seg(saved["t1n"], dest / "seg.nii.gz")
+        if dicom_source is None:
+            if "seg" not in saved:
+                _write_empty_seg(saved["t1n"], dest / "seg.nii.gz")
 
-        from recon.io import validate_case_grid
+            from recon.io import validate_case_grid
 
-        validate_case_grid(dest)
+            validate_case_grid(dest)
 
         from recon.progress import BuildProgress
 
@@ -342,6 +362,7 @@ def _enqueue_case(app: Flask, case_id: str):
                 "model": model,
                 "synthseg": synthseg,
                 "progress": progress,
+                "dicom_source": dicom_source,
             },
             daemon=True,
             name=f"build-{case_id}",
@@ -429,9 +450,25 @@ def _run_build_job(
     model,
     synthseg,
     progress,
+    dicom_source=None,
 ):
     """Worker: never touches Flask ``request``."""
     try:
+        if dicom_source is not None:
+            from recon.dicom_upload import convert_dicom_to_case
+            from recon.io import validate_case_grid
+
+            try:
+                info = convert_dicom_to_case(dicom_source, dest, progress=progress)
+            finally:
+                # Raw DICOM can carry identifying folder names; never keep it after conversion.
+                shutil.rmtree(dicom_source, ignore_errors=True)
+            _write_empty_seg(dest / "t1n.nii.gz", dest / "seg.nii.gz")
+            validate_case_grid(dest)
+            vessels = vessels or info["has_vessels"]
+            if info["warnings"]:
+                progress.warning = " ".join(info["warnings"])
+            progress.set_stage("Loading", "Preprocessing finished")
         from recon.scene import build_scene
 
         build_scene(

@@ -31,7 +31,7 @@
   <section id="upload-screen">
     <form id="upload-form" class="upload-card">
       <h1>Open a scan</h1>
-      <p class="upload-lede">Add the folder with the MRI scans. You don't need to know which file is which: we read the file names and show what we found.</p>
+      <p class="upload-lede">Add the folder with the MRI scans: raw DICOM straight from the hospital (.dcm), or NIfTI files. You do not need to know which file is which; we find the FLAIR, T1, T1 with contrast and T2 for you.</p>
       <div id="drop-zone" tabindex="0" role="button" aria-label="Add the scan folder">
         <strong>Drag the scan folder here</strong>
         <span>or</span>
@@ -39,10 +39,10 @@
           <button type="button" id="pick-folder" class="btn btn-secondary">Choose folder</button>
           <button type="button" id="pick-files" class="btn btn-secondary">Choose files</button>
         </div>
-        <small>MRI files end in .nii or .nii.gz</small>
+        <small>Raw DICOM (.dcm) or NIfTI (.nii, .nii.gz)</small>
       </div>
       <input id="folder-input" type="file" webkitdirectory multiple hidden>
-      <input id="files-input" type="file" multiple accept=".nii,.nii.gz,.gz" hidden>
+      <input id="files-input" type="file" multiple accept=".nii,.nii.gz,.gz,.dcm" hidden>
       <section id="scan-review" hidden>
         <h2>What we found</h2>
         <ul id="scan-checklist"></ul>

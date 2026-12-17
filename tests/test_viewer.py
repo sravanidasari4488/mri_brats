@@ -785,7 +785,7 @@ def test_upload_page_guides_without_modality_jargon():
     assert "(t2f)" not in html and "(t1n)" not in html
     assert "/api/identify" in script and "webkitGetAsEntry" in script
     assert "T1 with contrast" in script and "DICOM" in script
-    assert "DICOM isn't supported here" in script
+    assert "DICOM images found" in script and "useDicom" in script
     assert "autoResolveUploadRoles" in script
     assert "Using study" in script
     assert "No vessel scan was uploaded for this case." in script

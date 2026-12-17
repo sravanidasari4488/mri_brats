@@ -205,6 +205,7 @@ def test_cli_anatomy_defaults_on():
         return {"case_id": "x"}
 
     module.build_scene = fake
+    module.default_checkpoint = lambda: Path("unused.pt")  # the test must not need real weights
     module.main(["--case", "BraTS_001"])
     assert seen["anatomy"] is True
     assert seen["tracts"] is False

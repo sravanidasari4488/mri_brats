@@ -68,7 +68,7 @@ const SCAN_ROLES = {
 };
 const SCAN_ORDER = ["t2f", "t1n", "t1c", "t2w", "seg", "synthseg", "mra", "ven", "brain_mask"];
 const REQUIRED_SCANS = SCAN_ORDER.filter((role) => SCAN_ROLES[role].required);
-const upload = { files: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] };
+const upload = { files: [], dicomFiles: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] };
 
 setupUpload();
 catalogReady = loadCatalog();
@@ -94,7 +94,7 @@ function setupUpload() {
   document.querySelector("#pick-folder").addEventListener("click", () => folderInput.click());
   document.querySelector("#pick-files").addEventListener("click", () => filesInput.click());
   document.querySelector("#scan-clear").addEventListener("click", () => {
-    Object.assign(upload, { files: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] });
+    Object.assign(upload, { files: [], dicomFiles: [], folder: null, caseId: null, skipped: 0, dicom: false, notes: [] });
     clearUploadWarnings();
     renderScanReview();
   });
@@ -146,7 +146,10 @@ async function filesFromDrop(dataTransfer) {
 
 async function walkEntry(entry, out, depth) {
   if (entry.isFile) {
-    out.push(await new Promise((resolve, reject) => entry.file(resolve, reject)));
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    // Dropped files lose their folder path; DICOM series are told apart by folder.
+    file._relPath = String(entry.fullPath || file.name).replace(/^\//, "");
+    out.push(file);
     return;
   }
   if (!entry.isDirectory || depth > 4) return;
@@ -163,11 +166,37 @@ function isNifti(name) {
   return lower.endsWith(".nii") || lower.endsWith(".nii.gz");
 }
 
+function isDicom(file) {
+  const name = file.name.toLowerCase();
+  if (name === "dicomdir" || name.startsWith(".") || isNifti(name)) return false;
+  // Scanners write .dcm, no extension at all, or a UID as the file name.
+  return name.endsWith(".dcm") || !name.includes(".") || /^[0-9.]+$/.test(name);
+}
+
+function dicomPath(file) {
+  return file._relPath || file.webkitRelativePath || file.name;
+}
+
+// DICOM mode: raw DICOM was added and the four NIfTI scans are not all present.
+function useDicom() {
+  if (!upload.dicomFiles.length) return false;
+  return REQUIRED_SCANS.some((role) => !upload.files.some((item) => item.role === role));
+}
+
 async function addScanFiles(files, folder) {
   const status = document.querySelector("#upload-status");
   const nifti = files.filter((file) => isNifti(file.name));
-  upload.skipped += files.length - nifti.length;
-  upload.dicom ||= files.some((file) => /\.dcm$/i.test(file.name) || file.name.toUpperCase() === "DICOMDIR");
+  const dicom = files.filter((file) => !isNifti(file.name) && isDicom(file));
+  upload.skipped += files.length - nifti.length - dicom.length;
+  const seen = new Set(upload.dicomFiles.map((file) => `${dicomPath(file)}:${file.size}`));
+  for (const file of dicom) {
+    const key = `${dicomPath(file)}:${file.size}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      upload.dicomFiles.push(file);
+    }
+  }
+  upload.dicom = upload.dicomFiles.length > 0;
   if (folder) upload.folder = folder;
   for (const file of nifti) {
     const duplicate = upload.files.some((item) => item.file.name === file.name && item.file.size === file.size);
@@ -305,13 +334,24 @@ function renderScanReview() {
   const unknown = document.querySelector("#scan-unknown");
   const hint = document.querySelector("#scan-hint");
   const submit = document.querySelector("#upload-submit");
-  const anything = upload.files.length || upload.skipped;
+  const anything = upload.files.length || upload.skipped || upload.dicomFiles.length;
   review.hidden = !anything;
   checklist.replaceChildren();
   unknown.replaceChildren();
   const byRole = (role) => upload.files.filter((item) => item.role === role);
 
-  for (const role of SCAN_ORDER) {
+  const dicomView = useDicom();
+  if (dicomView) {
+    const li = document.createElement("li");
+    li.className = "found";
+    const title = document.createElement("strong");
+    title.textContent = `✓ ${upload.dicomFiles.length} DICOM images`;
+    const detail = document.createElement("span");
+    detail.textContent = "FLAIR, T1, T1 with contrast and T2 are picked from the DICOM headers.";
+    li.append(title, detail);
+    checklist.append(li);
+  }
+  for (const role of dicomView ? [] : SCAN_ORDER) {
     const info = SCAN_ROLES[role];
     const matches = byRole(role);
     if (!info.required && !matches.length) continue;
@@ -357,22 +397,26 @@ function renderScanReview() {
 
   const missing = REQUIRED_SCANS.filter((role) => byRole(role).length === 0);
   const messages = [];
-  if (upload.dicom) {
-    messages.push("DICOM isn't supported here. Please use .nii or .nii.gz files.");
+  const dicomMode = useDicom();
+  if (dicomMode) {
+    messages.push(
+      `${upload.dicomFiles.length} DICOM images found. We will find the FLAIR, T1, T1 with contrast and T2 series, ` +
+        "align and skull-strip them, then segment and build the 3D model. This takes several minutes."
+    );
   }
   for (const note of upload.notes || []) messages.push(note);
-  if (missing.length && upload.files.length) {
+  if (!dicomMode && missing.length && upload.files.length) {
     messages.push(`Missing: ${missing.map((role) => SCAN_ROLES[role].name).join(", ")}`);
   }
-  if (upload.skipped && !upload.dicom) {
+  if (upload.skipped && !dicomMode) {
     messages.push(`Skipped ${upload.skipped} file${upload.skipped === 1 ? "" : "s"} that ${upload.skipped === 1 ? "is" : "are"} not an MRI volume.`);
   }
-  if (!missing.length && upload.files.length) {
+  if (!dicomMode && !missing.length && upload.files.length) {
     messages.unshift("All four scans found. You can build the 3D model.");
   }
   hint.textContent = messages.join(" ");
-  hint.className = !missing.length && upload.files.length ? "ok" : (upload.notes || []).length ? "note" : "";
-  submit.disabled = Boolean(missing.length || !upload.files.length);
+  hint.className = dicomMode || (!missing.length && upload.files.length) ? "ok" : (upload.notes || []).length ? "note" : "";
+  submit.disabled = dicomMode ? false : Boolean(missing.length || !upload.files.length);
 }
 
 function clearUploadWarnings() {
@@ -405,10 +449,15 @@ async function onUpload(event) {
   const form = event.currentTarget;
   const submit = document.querySelector("#upload-submit");
   const body = new FormData();
-  for (const item of upload.files) {
-    if (item.role) body.append(item.role, item.file, item.file.name);
+  if (useDicom()) {
+    // Folder-relative names keep the series folders; the server picks the series by header.
+    for (const file of upload.dicomFiles) body.append("dicom", file, dicomPath(file));
+  } else {
+    for (const item of upload.files) {
+      if (item.role) body.append(item.role, item.file, item.file.name);
+    }
+    if (upload.caseId) body.set("case_id", upload.caseId);
   }
-  if (upload.caseId) body.set("case_id", upload.caseId);
   body.set("anatomy", form.anatomy.checked ? "1" : "0");
   if (form.tracts.checked) body.set("tracts", "1");
   submit.disabled = true;

@@ -234,7 +234,7 @@ flowchart TB
 | Dropout | 0.2 |
 | Patch size | 96 × 96 × 96 voxels at 1 mm |
 | Inference | Gaussian-weighted sliding window, overlap 0.625, with flipped copies averaged (test-time augmentation). `--fast` uses fewer flips. |
-| Final model | "v3" (`abhinav_v3`), trained by Abhinav |
+| Final model | "v3" (`SegResNet`) |
 
 A ResBlock is: group normalisation → ReLU → 3×3×3 convolution, twice, with the input added back to the output. Adding the input back lets very deep networks train stably.
 

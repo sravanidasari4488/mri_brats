@@ -15,7 +15,7 @@ import torch
 from monai.inferers import sliding_window_inference
 from monai.networks.nets import SegResNet
 
-from recon.splits import ABHINAV_V3, MODEL_NAMES, OURS, model_name
+from recon.splits import SEGRESNET_V3, MODEL_NAMES, OURS, model_name
 
 # train_brats(spatial_size=...) / RandCropByPosNegLabeld roi.
 ROI_SIZE = (96, 96, 96)
@@ -26,13 +26,13 @@ ROI_SIZE = (96, 96, 96)
 # channel overlaps WT most, and the best permutation is only 0.006 above ET, TC, WT.
 CHANNEL_ORDER = ("ET", "TC", "WT")
 
-# third_party/abhinav_mri src/segmentation/model.py BRATS_REGIONS:
+# third_party/brats_training src/segmentation/model.py BRATS_REGIONS:
 # enhancing_tumor, tumor_core, whole_tumor. Same order as CHANNEL_ORDER.
 # Their train_config roi_size and pixdim are 96^3 and 1 mm.
-ABHINAV_CHANNEL_ORDER = ("ET", "TC", "WT")
-ABHINAV_ROI = (96, 96, 96)
-ABHINAV_MODALITIES = ("FLAIR", "T1", "T1c", "T2")
-ABHINAV_CHECKPOINT = Path(__file__).resolve().parents[1] / "checkpoints" / "brats_scale_full" / "best_model.pt"
+V3_CHANNEL_ORDER = ("ET", "TC", "WT")
+V3_ROI = (96, 96, 96)
+V3_MODALITIES = ("FLAIR", "T1", "T1c", "T2")
+V3_CHECKPOINT = Path(__file__).resolve().parents[1] / "checkpoints" / "brats_scale_full" / "best_model.pt"
 
 _OVERLAP = 0.625
 _SW_BATCH_SIZE = 2
@@ -74,30 +74,30 @@ def channel_index(name: str, order=None) -> int:
 
 def output_order(name: str) -> tuple[str, ...]:
     """Sigmoid-head order produced by ``name`` before it is aligned to ``CHANNEL_ORDER``."""
-    if model_name(name) == ABHINAV_V3:
-        return ABHINAV_CHANNEL_ORDER
+    if model_name(name) == SEGRESNET_V3:
+        return V3_CHANNEL_ORDER
     return CHANNEL_ORDER
 
 
 def roi_for(name: str) -> tuple[int, int, int]:
-    """Sliding-window crop. Abhinav v3 was trained at ``(96, 96, 96)``."""
-    if model_name(name) == ABHINAV_V3:
-        return ABHINAV_ROI
+    """Sliding-window crop. v3 was trained at ``(96, 96, 96)``."""
+    if model_name(name) == SEGRESNET_V3:
+        return V3_ROI
     return ROI_SIZE
 
 
 def resolve_checkpoint(name: str, explicit=None) -> Path:
     """Checkpoint path for ``name``. An explicit path wins.
 
-    Abhinav v3 is ``checkpoints/brats_scale_full/best_model.pt``.
+    v3 is ``checkpoints/brats_scale_full/best_model.pt``.
     """
     if explicit is not None:
         return Path(explicit)
-    if model_name(name) != ABHINAV_V3:
+    if model_name(name) != SEGRESNET_V3:
         raise ValueError("Pass a checkpoint path for the local SegResNet")
-    path = ABHINAV_CHECKPOINT
+    path = V3_CHECKPOINT
     if not path.is_file():
-        raise FileNotFoundError(f"No abhinav_v3 checkpoint at {path}")
+        raise FileNotFoundError(f"No segresnet_v3 checkpoint at {path}")
     return path
 
 
@@ -109,7 +109,7 @@ def load_model(ckpt_path, device, name: str = OURS) -> SegResNet:
     come from the checkpoint. Architecture matches training: init filters 16,
     blocks ``(1, 2, 2, 4)`` / ``(1, 1, 1)``, dropout 0.2.
 
-    ``abhinav_v3`` builds that same SegResNet with 4 inputs and 3 outputs and
+    ``segresnet_v3`` builds that same SegResNet with 4 inputs and 3 outputs and
     loads ``ckpt["model_state"]`` with ``strict=True``.
     """
     kind = model_name(name)
@@ -118,9 +118,9 @@ def load_model(ckpt_path, device, name: str = OURS) -> SegResNet:
         raise FileNotFoundError(f"Checkpoint not found: {path}")
     dev = _as_device(device)
     blob = torch.load(path, map_location=dev, weights_only=False)
-    if kind == ABHINAV_V3:
+    if kind == SEGRESNET_V3:
         if not isinstance(blob, dict) or "model_state" not in blob:
-            raise KeyError(f"abhinav_v3 checkpoint {path} has no 'model_state'")
+            raise KeyError(f"segresnet_v3 checkpoint {path} has no 'model_state'")
         state = blob["model_state"]
         state = {k.removeprefix("module."): v for k, v in state.items()}
         model = SegResNet(
@@ -180,7 +180,7 @@ def validation_transform(name: str = OURS):
     """Full-volume validation ``Compose`` for ``name``.
 
     ``ours`` is RAS, 1 mm, legacy label 4 rewritten to 3, then nonzero z-score.
-    ``abhinav_v3`` is ``get_val_transforms`` from their ``src/segmentation/dataset.py``:
+    ``segresnet_v3`` is ``get_val_transforms`` from their ``src/segmentation/dataset.py``:
     no orientation change, 1 mm spacing, nonzero per-channel z-score.
     """
     from monai.transforms import (
@@ -196,7 +196,7 @@ def validation_transform(name: str = OURS):
 
     kind = model_name(name)
     keys = ["image", "label"]
-    if kind == ABHINAV_V3:
+    if kind == SEGRESNET_V3:
         return Compose(
             [
                 LoadImaged(keys=keys),
@@ -223,16 +223,16 @@ def apply_model_preprocessing(image, affine, name: str = OURS):
     """Network input for a case this repo already loaded in RAS.
 
     ``ours`` expects the nonzero z-score stack ``load_case`` already built.
-    ``abhinav_v3`` expects raw intensities in FLAIR, T1, T1c, T2 order. It
+    ``segresnet_v3`` expects raw intensities in FLAIR, T1, T1c, T2 order. It
     resamples to 1 mm and applies their nonzero per-channel z-score. The
     second return value is the affine of that network grid.
     """
     array = np.ascontiguousarray(np.asarray(image, dtype=np.float32))
     grid = np.asarray(affine, dtype=np.float64)
-    if model_name(name) != ABHINAV_V3:
+    if model_name(name) != SEGRESNET_V3:
         return array, grid
     if array.ndim != 4 or array.shape[0] != 4:
-        raise ValueError(f"abhinav_v3 expects (4, H, W, D) raw intensities, got {array.shape}")
+        raise ValueError(f"segresnet_v3 expects (4, H, W, D) raw intensities, got {array.shape}")
     from monai.data import MetaTensor
     from monai.transforms import NormalizeIntensity, Spacing
 
@@ -293,7 +293,7 @@ def predict_probs(model, image, roi=ROI_SIZE, tta=True, *, overlap=_OVERLAP, sw_
     averages eight flips. ``tta="fast"`` averages the three single-axis flips.
     CUDA runs the window in float16 and uses a larger batch.
 
-    ``model_name="abhinav_v3"`` uses their head order and permutes it into
+    ``model_name="segresnet_v3"`` uses their head order and permutes it into
     ``CHANNEL_ORDER`` (ET, TC, WT). Pass ``roi_for(model_name)``; that crop
     is ``(96, 96, 96)``.
     """

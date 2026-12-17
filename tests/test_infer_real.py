@@ -78,7 +78,7 @@ def test_rebuild_scene_keeps_mni_atlas_method_and_sources():
                 vessels=False,
                 output_root=out_root,
                 config=config,
-                model="abhinav_v3",
+                model="segresnet_v3",
             )
         finally:
             scene_mod._raw_parcellation = original
@@ -97,7 +97,7 @@ def test_rebuild_scene_keeps_mni_atlas_method_and_sources():
         stats = rebuild_scene_study(
             study_id,
             out_root=out_root,
-            model="abhinav_v3",
+            model="segresnet_v3",
             anatomy=True,
             anatomy_method="atlas",
             vessels=False,

@@ -8,14 +8,14 @@ The saved config is the one with the highest mean precision whose mean Dice
 (WT, TC, ET) is at least the raw 0.5-threshold Dice minus 0.01. Raw scores
 threshold each head at 0.5 and do not apply hierarchy or component removal.
 
-``--model abhinav_v3`` reads ``caches/val_probs_abhinav_v3``, refuses any
+``--model segresnet_v3`` reads ``caches/val_probs_segresnet_v3``, refuses any
 cached case from that checkpoint's training list, and writes
-``configs/postprocess_abhinav_v3.yaml``. ``--model ours`` writes
+``configs/postprocess_segresnet_v3.yaml``. ``--model ours`` writes
 ``configs/postprocess_ours.yaml``.
 
 Example:
     python scripts/tune_postprocess.py
-    python scripts/tune_postprocess.py --model abhinav_v3
+    python scripts/tune_postprocess.py --model segresnet_v3
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from recon.evaluate import (  # noqa: E402
 )
 from recon.infer import CHANNEL_ORDER, channel_index, reorder_probabilities  # noqa: E402
 from recon.postprocess import PostConfig, config_path_for, postprocess  # noqa: E402
-from recon.splits import ABHINAV_V3, MODEL_NAMES, OURS, model_name  # noqa: E402
+from recon.splits import SEGRESNET_V3, MODEL_NAMES, OURS, model_name  # noqa: E402
 
 _HEADS = ("ET", "TC", "WT")
 
@@ -60,14 +60,14 @@ MIN_COMPONENT_GRID = (
 
 
 def default_cache_dir(model: str = OURS) -> Path:
-    if model_name(model) == ABHINAV_V3:
-        return ROOT / "caches" / "val_probs_abhinav_v3"
+    if model_name(model) == SEGRESNET_V3:
+        return ROOT / "caches" / "val_probs_segresnet_v3"
     return ROOT / "caches" / "val_probs"
 
 
 def default_report_path(model: str = OURS) -> Path:
-    if model_name(model) == ABHINAV_V3:
-        return ROOT / "reports" / "postprocess_ablation_abhinav_v3.csv"
+    if model_name(model) == SEGRESNET_V3:
+        return ROOT / "reports" / "postprocess_ablation_segresnet_v3.csv"
     return ROOT / "reports" / "postprocess_ablation.csv"
 
 
@@ -101,7 +101,7 @@ def _check_cache_model(cache_dir: Path, model: str) -> None:
     if not manifest.is_file():
         return
     cached = json.loads(manifest.read_text(encoding="utf-8")).get("model", OURS)
-    if cached != model:
+    if model_name(cached) != model_name(model):
         raise ValueError(f"{cache_dir} was cached with model {cached!r}, not {model!r}")
 
 
@@ -125,7 +125,7 @@ def load_cached_cases(cache_dir: Path, model: str = OURS) -> list[CachedCase]:
             else:
                 order = CHANNEL_ORDER
             case_id = str(data["case_id"]) if "case_id" in data.files else path.stem
-            cached_model = str(data["model"]) if "model" in data.files else None
+            cached_model = model_name(str(data["model"])) if "model" in data.files else None
         if cached_model is not None and cached_model != model:
             raise ValueError(f"{path.name} was cached with model {cached_model!r}, not {model!r}")
         probs = reorder_probabilities(probs, order)
@@ -446,7 +446,7 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tune BraTS post-processing on cached validation probabilities")
     parser.add_argument("--model", choices=MODEL_NAMES, default=OURS)
-    parser.add_argument("--cache-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_abhinav_v3")
+    parser.add_argument("--cache-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_segresnet_v3")
     parser.add_argument("--config", type=Path, default=None, help="Default: configs/postprocess_<model>.yaml")
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--margin", type=float, default=0.01)

@@ -1,8 +1,8 @@
 """Model names and the case lists each checkpoint may be scored on.
 
-``splits/abhinav_heldout.txt`` is the 60-case test set from
-abhinavgadde1/MRI ``splits/heldout.txt``. ``abhinav_train.txt`` (289) and
-``abhinav_val.txt`` (20) are ``checkpoints/brats_scale_full/train_cases.txt``
+``splits/v3_heldout.txt`` is the 60-case test set from
+abhinavgadde1/MRI ``splits/heldout.txt``. ``v3_train.txt`` (289) and
+``v3_val.txt`` (20) are ``checkpoints/brats_scale_full/train_cases.txt``
 and ``train_run_val_cases.txt`` from that run. The three lists are disjoint
 and cover all 369 BraTS 2020 training cases.
 """
@@ -13,13 +13,15 @@ import warnings
 from pathlib import Path
 
 OURS = "ours"
-ABHINAV_V3 = "abhinav_v3"
-MODEL_NAMES = (OURS, ABHINAV_V3)
+SEGRESNET_V3 = "segresnet_v3"
+MODEL_NAMES = (OURS, SEGRESNET_V3)
+# Earlier name of segresnet_v3, still accepted so old caches, manifests and scripts keep working.
+LEGACY_MODEL_NAMES = {"abhinav_v3": SEGRESNET_V3}
 
 SPLITS_DIR = Path(__file__).resolve().parents[1] / "splits"
-ABHINAV_HELDOUT = SPLITS_DIR / "abhinav_heldout.txt"
-ABHINAV_TRAIN = SPLITS_DIR / "abhinav_train.txt"
-ABHINAV_VAL = SPLITS_DIR / "abhinav_val.txt"
+V3_HELDOUT = SPLITS_DIR / "v3_heldout.txt"
+V3_TRAIN = SPLITS_DIR / "v3_train.txt"
+V3_VAL = SPLITS_DIR / "v3_val.txt"
 
 
 class TrainingCaseError(ValueError):
@@ -27,8 +29,9 @@ class TrainingCaseError(ValueError):
 
 
 def model_name(name: str) -> str:
-    """Return ``ours`` or ``abhinav_v3``."""
+    """Return ``ours`` or ``segresnet_v3``. The old name ``abhinav_v3`` maps to ``segresnet_v3``."""
     key = str(name).strip().lower()
+    key = LEGACY_MODEL_NAMES.get(key, key)
     if key not in MODEL_NAMES:
         raise ValueError(f"Unknown model {name!r}. Choose from {MODEL_NAMES}")
     return key
@@ -49,21 +52,21 @@ def read_case_list(path) -> list[str]:
 
 def heldout_case_ids(model: str) -> list[str] | None:
     """Default evaluation cases for ``model``. ``None`` means use the local split."""
-    if model_name(model) == ABHINAV_V3:
-        return read_case_list(ABHINAV_HELDOUT)
+    if model_name(model) == SEGRESNET_V3:
+        return read_case_list(V3_HELDOUT)
     return None
 
 
 def training_case_ids(model: str) -> frozenset[str]:
-    if model_name(model) == ABHINAV_V3:
-        return frozenset(read_case_list(ABHINAV_TRAIN))
+    if model_name(model) == SEGRESNET_V3:
+        return frozenset(read_case_list(V3_TRAIN))
     return frozenset()
 
 
 def selection_case_ids(model: str) -> frozenset[str]:
     """Cases used to pick the checkpoint. Not trained on, so allowed with a warning."""
-    if model_name(model) == ABHINAV_V3:
-        return frozenset(read_case_list(ABHINAV_VAL))
+    if model_name(model) == SEGRESNET_V3:
+        return frozenset(read_case_list(V3_VAL))
     return frozenset()
 
 
@@ -75,7 +78,7 @@ def check_reportable(case_ids, model: str) -> None:
         shown = ", ".join(trained[:5]) + (" ..." if len(trained) > 5 else "")
         raise TrainingCaseError(
             f"{len(trained)} case(s) are in the {model} training list and cannot be scored: {shown}. "
-            f"Use {ABHINAV_HELDOUT.relative_to(SPLITS_DIR.parent).as_posix()}."
+            f"Use {V3_HELDOUT.relative_to(SPLITS_DIR.parent).as_posix()}."
         )
     selected = sorted(set(ids) & selection_case_ids(model))
     if selected:

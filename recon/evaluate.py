@@ -4,7 +4,7 @@ Per-region scores use WT = {1, 2, 3}, TC = {1, 3}, ET = {3} (legacy 4 counts as 
 Dice is 1 when both the prediction and the ground truth are empty, and 0 when
 only one of them is. HD95 is the 95th percentile surface distance in millimeters.
 
-With ``model="abhinav_v3"`` every scored case needs a ``case_id``, and cases
+With ``model="segresnet_v3"`` every scored case needs a ``case_id``, and cases
 from that checkpoint's training list raise ``TrainingCaseError``. The default
 evaluation list is ``evaluation_case_ids(model)``.
 """

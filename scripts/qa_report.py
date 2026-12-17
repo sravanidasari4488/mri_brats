@@ -337,11 +337,11 @@ def _load_cached(cache_dir: Path, case_id: str, model: str = "ours"):
 
 
 def default_cache_dir(model: str) -> Path:
-    return ROOT / "caches" / "val_probs_abhinav_v3" if model == "abhinav_v3" else _DEFAULT_CACHE
+    return ROOT / "caches" / "val_probs_segresnet_v3" if model == "segresnet_v3" else _DEFAULT_CACHE
 
 
 def default_out_dir(model: str) -> Path:
-    return ROOT / "reports" / "qa_abhinav_v3" if model == "abhinav_v3" else _DEFAULT_OUT
+    return ROOT / "reports" / "qa_segresnet_v3" if model == "segresnet_v3" else _DEFAULT_OUT
 
 
 def run(
@@ -405,16 +405,16 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description="HTML QA report for held-out validation cases")
     parser.add_argument("--data-dir", type=Path, default=_DEFAULT_DATA)
-    parser.add_argument("--cache-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_abhinav_v3")
+    parser.add_argument("--cache-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_segresnet_v3")
     parser.add_argument("--checkpoint", type=Path, default=None)
-    parser.add_argument("--model", choices=("ours", "abhinav_v3"), default="ours")
-    parser.add_argument("--case-list", type=Path, default=None, help="Default for abhinav_v3: splits/abhinav_heldout.txt")
-    parser.add_argument("--out-dir", type=Path, default=None, help="Default: reports/qa or reports/qa_abhinav_v3")
+    parser.add_argument("--model", choices=("ours", "segresnet_v3"), default="ours")
+    parser.add_argument("--case-list", type=Path, default=None, help="Default for segresnet_v3: splits/v3_heldout.txt")
+    parser.add_argument("--out-dir", type=Path, default=None, help="Default: reports/qa or reports/qa_segresnet_v3")
     parser.add_argument("--num-cases", type=int, default=10)
     args = parser.parse_args()
     checkpoint = args.checkpoint
     if checkpoint is None:
-        if args.model == "abhinav_v3":
+        if args.model == "segresnet_v3":
             from recon.infer import resolve_checkpoint
 
             checkpoint = resolve_checkpoint(args.model)

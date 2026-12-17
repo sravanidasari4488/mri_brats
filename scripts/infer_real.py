@@ -171,7 +171,7 @@ def rebuild_scene_study(
     pred = nib.load(str(pred_path))
     label = np.rint(np.squeeze(pred.get_fdata(dtype=np.float32))).astype(np.int16)
     method = resolve_rebuild_anatomy_method(study_out, ready, explicit=anatomy_method)
-    loaded = load_case(ready, normalize=model != "abhinav_v3")
+    loaded = load_case(ready, normalize=model != "segresnet_v3")
     loaded["case_id"] = study_id
     loaded["case_dir"] = ready
     loaded["probs"] = _probs_from_pred_seg(label)
@@ -233,7 +233,7 @@ def infer_study(
     from recon.timing import StageClock, STAGE_TIMEOUT_S, run_with_timeout
 
     clock = StageClock()
-    loaded = load_case(ready, normalize=model != "abhinav_v3")
+    loaded = load_case(ready, normalize=model != "segresnet_v3")
     loaded["case_id"] = study_id
     loaded["case_dir"] = ready
     affine = np.asarray(loaded["affine"], dtype=np.float64)
@@ -434,7 +434,7 @@ def parse_args(argv=None):
     parser.add_argument("--inventory", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--csv", type=Path, default=ROOT / "reports" / "real_full_summary.csv")
-    parser.add_argument("--model", choices=("ours", "abhinav_v3"), default="abhinav_v3")
+    parser.add_argument("--model", choices=("ours", "segresnet_v3"), default="segresnet_v3")
     parser.add_argument("--checkpoint", type=Path, default=None)
     parser.add_argument("--fast", action="store_true", help="Four flipped views, overlap 0.5")
     parser.add_argument("--no-anatomy", action="store_true")
@@ -480,7 +480,7 @@ def main(argv=None) -> int:
     if not args.from_outputs and not args.rebuild_scene:
         if args.checkpoint is not None:
             checkpoint = args.checkpoint
-        elif args.model == "abhinav_v3":
+        elif args.model == "segresnet_v3":
             from recon.infer import resolve_checkpoint
 
             checkpoint = resolve_checkpoint(args.model)

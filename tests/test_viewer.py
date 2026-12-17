@@ -492,11 +492,11 @@ def test_upload_calls_build_scene(tmp_path=None):
     assert calls["anatomy"] is True
     assert calls["tracts"] is True
     assert calls["tta"] == ("fast", 0.5)
-    from recon.infer import ABHINAV_CHECKPOINT
+    from recon.infer import V3_CHECKPOINT
 
-    if Path(ABHINAV_CHECKPOINT).is_file():
-        assert calls["model"] == "abhinav_v3"
-        assert Path(calls["checkpoint"]) == Path(ABHINAV_CHECKPOINT)
+    if Path(V3_CHECKPOINT).is_file():
+        assert calls["model"] == "segresnet_v3"
+        assert Path(calls["checkpoint"]) == Path(V3_CHECKPOINT)
     assert Path(calls["case"]).name == "scan1"
     assert (root / "cases" / "scan1" / "seg.nii.gz").is_file()
 

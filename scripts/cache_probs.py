@@ -18,15 +18,15 @@ The default pass is the faster one: four views and overlap 0.5. CUDA also
 runs that pass in float16. ``--full-tta`` restores eight views and overlap
 0.625.
 
-``--model abhinav_v3`` caches every case in ``splits/abhinav_heldout.txt``
-into ``caches/val_probs_abhinav_v3`` instead of the seed-42 split, and
+``--model segresnet_v3`` caches every case in ``splits/v3_heldout.txt``
+into ``caches/val_probs_segresnet_v3`` instead of the seed-42 split, and
 refuses any case from that checkpoint's training list. An output directory
 already cached with a different model or checkpoint is refused.
 
 Example:
     python scripts/cache_probs.py
     python scripts/cache_probs.py --dry-run
-    python scripts/cache_probs.py --model abhinav_v3
+    python scripts/cache_probs.py --model segresnet_v3
     python scripts/cache_probs.py --out-dir "/content/drive/MyDrive/brats/val_probs"
 """
 
@@ -50,7 +50,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from recon.infer import (  # noqa: E402
-    ABHINAV_V3,
+    SEGRESNET_V3,
     CHANNEL_ORDER,
     OURS,
     default_device,
@@ -138,13 +138,13 @@ def select_cases(
 ) -> tuple[list[Path], list[str]]:
     """Cases to cache or score, and a description of where they came from.
 
-    ``abhinav_v3`` defaults to ``splits/abhinav_heldout.txt``. ``ours``
+    ``segresnet_v3`` defaults to ``splits/v3_heldout.txt``. ``ours``
     defaults to the first 40 of the seed-42 validation split.
     """
     model = model_name(model)
     ids = read_case_list(case_list) if case_list is not None else heldout_case_ids(model)
     if ids is not None:
-        source = str(case_list) if case_list is not None else f"splits/abhinav_heldout.txt ({model})"
+        source = str(case_list) if case_list is not None else f"splits/v3_heldout.txt ({model})"
         return listed_cases(root, ids, model, num_cases), [f"list={source}", f"n_listed={len(ids)}"]
     n = 40 if num_cases is None else num_cases
     selected, train = held_out_cases(root, n, val_ratio=val_ratio, seed=seed)
@@ -152,8 +152,8 @@ def select_cases(
 
 
 def default_out_dir(model: str) -> Path:
-    if model_name(model) == ABHINAV_V3:
-        return ROOT / "caches" / "val_probs_abhinav_v3"
+    if model_name(model) == SEGRESNET_V3:
+        return ROOT / "caches" / "val_probs_segresnet_v3"
     return _DEFAULT_OUT
 
 
@@ -176,6 +176,9 @@ def _check_resume(out_dir: Path, model: str, checkpoint: Path, sha256: str) -> N
         return
     previous = json.loads(manifest.read_text(encoding="utf-8"))
     old_model = previous.get("model", OURS)
+    from recon.splits import LEGACY_MODEL_NAMES
+
+    old_model = LEGACY_MODEL_NAMES.get(old_model, old_model)
     old_ckpt = previous.get("checkpoint")
     old_sha = previous.get("checkpoint_sha256")
     if old_sha is not None:
@@ -254,10 +257,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Cache TTA probabilities for held-out BraTS validation cases")
     parser.add_argument("--data-dir", type=Path, default=_DEFAULT_DATA)
     parser.add_argument("--checkpoint", type=Path, default=None)
-    parser.add_argument("--model", choices=(OURS, ABHINAV_V3), default=OURS)
-    parser.add_argument("--out-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_abhinav_v3")
-    parser.add_argument("--case-list", type=Path, default=None, help="Case ids to cache. Default for abhinav_v3: splits/abhinav_heldout.txt")
-    parser.add_argument("--num-cases", type=int, default=None, help="Default: 40 for ours, every listed case for abhinav_v3")
+    parser.add_argument("--model", choices=(OURS, SEGRESNET_V3), default=OURS)
+    parser.add_argument("--out-dir", type=Path, default=None, help="Default: caches/val_probs or caches/val_probs_segresnet_v3")
+    parser.add_argument("--case-list", type=Path, default=None, help="Case ids to cache. Default for segresnet_v3: splits/v3_heldout.txt")
+    parser.add_argument("--num-cases", type=int, default=None, help="Default: 40 for ours, every listed case for segresnet_v3")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--val-ratio", type=float, default=0.2)
     parser.add_argument(
@@ -269,7 +272,7 @@ def main() -> None:
     args = parser.parse_args()
     kind = model_name(args.model)
     if args.checkpoint is None:
-        args.checkpoint = resolve_checkpoint(kind) if kind == ABHINAV_V3 else _DEFAULT_CKPT
+        args.checkpoint = resolve_checkpoint(kind) if kind == SEGRESNET_V3 else _DEFAULT_CKPT
     if args.out_dir is None:
         args.out_dir = default_out_dir(kind)
 

@@ -3,11 +3,11 @@
 Runs three cases with the model's validation preprocessing and
 ``predict_probs`` (no post-processing). Prints the full channel/region
 matrix and the permutation that matches. ``ours`` takes the first sorted
-cases; ``abhinav_v3`` takes the first held-out cases.
+cases; ``segresnet_v3`` takes the first held-out cases.
 
 Example:
     python scripts/verify_channels.py
-    python scripts/verify_channels.py --model abhinav_v3
+    python scripts/verify_channels.py --model segresnet_v3
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from recon.infer import (  # noqa: E402
-    ABHINAV_V3,
+    SEGRESNET_V3,
     CHANNEL_ORDER,
     OURS,
     default_device,
@@ -58,12 +58,12 @@ _DEFAULT_CKPT = Path(
 
 
 def _training_transform(name: str = OURS) -> Compose:
-    """Validation transform for ``name``. Ours is RAS + 1 mm; abhinav_v3 is theirs."""
+    """Validation transform for ``name``. Ours is RAS + 1 mm; segresnet_v3 is theirs."""
     return validation_transform(name)
 
 
 def _case_dirs(root: Path, n: int, model: str = OURS) -> list[Path]:
-    """First ``n`` cases. ``abhinav_v3`` takes them from ``splits/abhinav_heldout.txt``."""
+    """First ``n`` cases. ``segresnet_v3`` takes them from ``splits/v3_heldout.txt``."""
     listed = heldout_case_ids(model)
     if listed is not None:
         check_reportable(listed[:n], model)
@@ -142,17 +142,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Check SegResNet output channel order against BraTS regions")
     parser.add_argument("--data-dir", type=Path, default=_DEFAULT_DATA)
     parser.add_argument("--checkpoint", type=Path, default=None)
-    parser.add_argument("--model", choices=(OURS, ABHINAV_V3), default=OURS)
+    parser.add_argument("--model", choices=(OURS, SEGRESNET_V3), default=OURS)
     parser.add_argument("--cases", type=int, default=3)
     parser.add_argument("--threshold", type=float, default=0.5)
     args = parser.parse_args()
     kind = model_name(args.model)
     if args.checkpoint is None:
-        args.checkpoint = resolve_checkpoint(kind) if kind == ABHINAV_V3 else _DEFAULT_CKPT
+        args.checkpoint = resolve_checkpoint(kind) if kind == SEGRESNET_V3 else _DEFAULT_CKPT
 
     device = default_device()
     modalities, trained_order = _checkpoint_info(args.checkpoint)
-    if kind == ABHINAV_V3:
+    if kind == SEGRESNET_V3:
         modalities = ("FLAIR", "T1", "T1c", "T2")
         trained_order = output_order(kind)
     roi = roi_for(kind)

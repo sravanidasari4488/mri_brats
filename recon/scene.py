@@ -166,6 +166,10 @@ def scene_is_up_to_date(out_dir, case_dir=None, *, anatomy=True, model=None) -> 
     if anatomy and not has_tissue and not meta.get("anatomy_warning"):
         return False
     stored_model = meta.get("model")
+    if stored_model is not None:
+        from recon.splits import LEGACY_MODEL_NAMES
+
+        stored_model = LEGACY_MODEL_NAMES.get(stored_model, stored_model)
     if model is not None and stored_model not in (None, model):
         return False
     if case_dir is None:
@@ -990,12 +994,12 @@ def _export_scene(
     file_hash = None
     progress.set_stage("Loading")
     if isinstance(case, (str, Path)):
-        from recon.infer import ABHINAV_V3
+        from recon.infer import SEGRESNET_V3
         from recon.io import load_case
 
         case_dir = Path(case)
         validate_case_grid(case_dir)
-        loaded = load_case(case_dir, normalize=model != ABHINAV_V3)
+        loaded = load_case(case_dir, normalize=model != SEGRESNET_V3)
         loaded["case_dir"] = case_dir
         case = loaded
     else:

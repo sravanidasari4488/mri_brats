@@ -494,10 +494,10 @@ def export_wt_prob(study_id: str, *, out_root: Path = DEFAULT_OUTPUT, network=No
     loaded = load_case(ready, normalize=False)
     affine = np.asarray(loaded["affine"], dtype=np.float64)
     if network is None:
-        checkpoint = checkpoint or resolve_checkpoint("abhinav_v3")
-        network = load_model(checkpoint, None, "abhinav_v3")
-    network_image, network_affine = apply_model_preprocessing(loaded["image"], affine, "abhinav_v3")
-    probs = predict_probs(network, network_image, roi_for("abhinav_v3"), "fast", model_name="abhinav_v3", overlap=0.5)
+        checkpoint = checkpoint or resolve_checkpoint("segresnet_v3")
+        network = load_model(checkpoint, None, "segresnet_v3")
+    network_image, network_affine = apply_model_preprocessing(loaded["image"], affine, "segresnet_v3")
+    probs = predict_probs(network, network_image, roi_for("segresnet_v3"), "fast", model_name="segresnet_v3", overlap=0.5)
     if probs.shape[1:] != tuple(loaded["image"].shape[1:]):
         probs = resample_probabilities(probs, network_affine, loaded["image"].shape[1:], affine)
     wt = np.asarray(probs[CHANNEL_ORDER.index("WT")], dtype=np.float32)
@@ -526,7 +526,7 @@ if __name__ == "__main__":
     if args.predict_missing:
         from recon.infer import load_model, resolve_checkpoint
 
-        checkpoint = resolve_checkpoint("abhinav_v3")
+        checkpoint = resolve_checkpoint("segresnet_v3")
         network = None
         for study_id in ids:
             dest = Path(args.out) / study_id / "wt_prob.nii.gz"
@@ -535,7 +535,7 @@ if __name__ == "__main__":
                 continue
             if network is None:
                 print("  loading model for wt_prob", flush=True)
-                network = load_model(checkpoint, None, "abhinav_v3")
+                network = load_model(checkpoint, None, "segresnet_v3")
             print(f"  wt_prob {study_id}", flush=True)
             export_wt_prob(study_id, out_root=args.out, network=network, checkpoint=checkpoint)
     pngs, pdf = render_tier_reviews(ids, out_root=args.out)

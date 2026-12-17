@@ -47,8 +47,8 @@ def main(argv=None) -> None:
         help="Add GM/WM, subcortical, ventricles, cerebellum, brainstem, and lobes (default on)",
     )
     parser.add_argument("--tracts", action="store_true", help="Warp and mesh the JHU atlas tracts")
-    parser.add_argument("--model", choices=("ours", "abhinav_v3"), default="ours", help="ours keeps the local preprocessing. abhinav_v3 uses the teammate checkpoint and its validation preprocessing")
-    parser.add_argument("--checkpoint", type=Path, default=None, help="SegResNet checkpoint. Default: BRATS_CHECKPOINT or the smoke checkpoint; abhinav_v3 uses checkpoints/brats_scale_full/best_model.pt")
+    parser.add_argument("--model", choices=("ours", "segresnet_v3"), default="ours", help="ours keeps the local preprocessing. segresnet_v3 uses the teammate checkpoint and its validation preprocessing")
+    parser.add_argument("--checkpoint", type=Path, default=None, help="SegResNet checkpoint. Default: BRATS_CHECKPOINT or the smoke checkpoint; segresnet_v3 uses checkpoints/brats_scale_full/best_model.pt")
     parser.add_argument("--synthseg", type=Path, default=None, help="SynthSeg parcellation NIfTI. Default: *synthseg* in the case folder")
     parser.add_argument(
         "--anatomy-method",
@@ -61,7 +61,7 @@ def main(argv=None) -> None:
     args = parser.parse_args(argv)
     if args.checkpoint is not None:
         checkpoint = args.checkpoint
-    elif args.model == "abhinav_v3":
+    elif args.model == "segresnet_v3":
         from recon.infer import resolve_checkpoint
 
         checkpoint = resolve_checkpoint(args.model)

@@ -39,7 +39,7 @@ def test_build_all_skips_up_to_date_and_rebuilds_stale(tmp_path):
             {
                 "case_id": "fresh",
                 "case_dir": str(fresh),
-                "model": "abhinav_v3",
+                "model": "segresnet_v3",
                 "input_hash": fresh_hash,
                 "structures": {
                     "Left Cortex": {"group": "Tissue", "volume_cm3": 10.5},
@@ -59,7 +59,7 @@ def test_build_all_skips_up_to_date_and_rebuilds_stale(tmp_path):
             {
                 "case_id": "stale",
                 "case_dir": str(stale),
-                "model": "abhinav_v3",
+                "model": "segresnet_v3",
                 "structures": {"edema": {"group": "Tumor", "volume_cm3": 3.0}},
             }
         ),
@@ -92,7 +92,7 @@ def test_build_all_skips_up_to_date_and_rebuilds_stale(tmp_path):
     build_all.build_scene = fake_build
     try:
         code = build_all.main(
-            ["--model", "abhinav_v3", "--cases", str(cases), "--output", str(outputs), "--checkpoint", "ckpt.pt"]
+            ["--model", "segresnet_v3", "--cases", str(cases), "--output", str(outputs), "--checkpoint", "ckpt.pt"]
         )
     finally:
         build_all.build_scene = original

@@ -157,7 +157,7 @@ def test_shuffled_channel_order_gives_the_same_label_map():
 
 def test_config_paths_are_per_model():
     assert config_path_for("ours").name == "postprocess_ours.yaml"
-    assert config_path_for("abhinav_v3").name == "postprocess_abhinav_v3.yaml"
+    assert config_path_for("segresnet_v3").name == "postprocess_segresnet_v3.yaml"
     assert config_path_for("ours").is_file()
 
 

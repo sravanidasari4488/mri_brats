@@ -36,7 +36,7 @@ from scripts.inventory_real import (  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-ABHINAV_SRC = ROOT / "third_party" / "abhinav_mri" / "src"
+TRAINING_REPO_SRC = ROOT / "third_party" / "brats_training" / "src"
 DEFAULT_OUTPUT = ROOT / "outputs" / "real"
 INVENTORY_TIERS = ("FULL", "NO_CONTRAST", "FLAIR_T2_ONLY")
 CLI_TIERS = ("FULL", "NO_CONTRAST", "FLAIR_T2_ONLY", "ALL")
@@ -69,9 +69,9 @@ class PreprocessSummary:
     skipped_ids: list[str] = field(default_factory=list)
 
 
-def _ensure_abhinav() -> None:
-    src = str(ABHINAV_SRC)
-    if ABHINAV_SRC.is_dir() and src not in sys.path:
+def _ensure_training_repo() -> None:
+    src = str(TRAINING_REPO_SRC)
+    if TRAINING_REPO_SRC.is_dir() and src not in sys.path:
         sys.path.insert(0, src)
 
 
@@ -481,7 +481,7 @@ def convert_series(item: dict, dest: Path, *, role: str) -> str:
                 return "dcm2niix"
             logger.warning("dcm2niix failed for %s (exit %s); trying SimpleITK", role, result.returncode)
 
-    _ensure_abhinav()
+    _ensure_training_repo()
     from preprocessing.dicom_to_nifti import convert_dicom_series
 
     convert_dicom_series(series_dir, dest, reorient_ras=False)
@@ -490,7 +490,7 @@ def convert_series(item: dict, dest: Path, *, role: str) -> str:
 
 
 def n4_correct(src: Path, dest: Path) -> Path:
-    _ensure_abhinav()
+    _ensure_training_repo()
     from preprocessing.bias_correction import n4_bias_correct
 
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -742,7 +742,7 @@ def skull_strip_reference(src: Path, stripped: Path, mask: Path) -> str:
         return "hd-bet"
     except Exception as exc:
         logger.warning("HD-BET CLI failed (%s); trying Python API", _scrub(str(exc)))
-    _ensure_abhinav()
+    _ensure_training_repo()
     from preprocessing.skull_strip import hd_bet_available, skull_strip
 
     if not hd_bet_available():

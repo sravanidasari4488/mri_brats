@@ -444,7 +444,7 @@ def test_scene_is_up_to_date_requires_tissue_or_warning():
         out.mkdir()
         (out / "scene.glb").write_bytes(b"glb")
         (out / "manifest.json").write_text(
-            json.dumps({"structures": {"enhancing": {"group": "Tumor"}}, "model": "abhinav_v3"}),
+            json.dumps({"structures": {"enhancing": {"group": "Tumor"}}, "model": "segresnet_v3"}),
             encoding="utf-8",
         )
         assert scene_is_up_to_date(out, anatomy=True) is False
@@ -455,7 +455,7 @@ def test_scene_is_up_to_date_requires_tissue_or_warning():
         meta.pop("anatomy_warning")
         meta["structures"]["Left Cortex"] = {"group": "Tissue"}
         (out / "manifest.json").write_text(json.dumps(meta), encoding="utf-8")
-        assert scene_is_up_to_date(out, anatomy=True, model="abhinav_v3") is True
+        assert scene_is_up_to_date(out, anatomy=True, model="segresnet_v3") is True
 
 
 def test_tumor_location_ignores_labels_only_inside_the_tumor():

@@ -22,10 +22,10 @@ def _predict_probs(study_id: str, out_root: Path):
     ready = out_root / study_id / "04_ready"
     loaded = load_case(ready, normalize=False)
     affine = loaded["affine"]
-    checkpoint = resolve_checkpoint("abhinav_v3")
-    network = load_model(checkpoint, None, "abhinav_v3")
-    network_image, network_affine = apply_model_preprocessing(loaded["image"], affine, "abhinav_v3")
-    probs = predict_probs(network, network_image, roi_for("abhinav_v3"), "fast", model_name="abhinav_v3", overlap=0.5)
+    checkpoint = resolve_checkpoint("segresnet_v3")
+    network = load_model(checkpoint, None, "segresnet_v3")
+    network_image, network_affine = apply_model_preprocessing(loaded["image"], affine, "segresnet_v3")
+    probs = predict_probs(network, network_image, roi_for("segresnet_v3"), "fast", model_name="segresnet_v3", overlap=0.5)
     if probs.shape[1:] != tuple(loaded["image"].shape[1:]):
         probs = resample_probabilities(probs, network_affine, loaded["image"].shape[1:], affine)
     return probs

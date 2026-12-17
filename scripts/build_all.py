@@ -1,9 +1,9 @@
 """Rebuild every existing case with anatomy.
 
 Example:
-    python scripts/build_all.py --model abhinav_v3
-    python scripts/build_all.py --model abhinav_v3 --cases data/cases
-    python scripts/build_all.py --model abhinav_v3 --cases BraTS20_Training_002 BraTS20_Training_004
+    python scripts/build_all.py --model segresnet_v3
+    python scripts/build_all.py --model segresnet_v3 --cases data/cases
+    python scripts/build_all.py --model segresnet_v3 --cases BraTS20_Training_002 BraTS20_Training_004
 """
 
 from __future__ import annotations
@@ -152,9 +152,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Rebuild every case in outputs/ with anatomy")
     parser.add_argument(
         "--model",
-        choices=("ours", "abhinav_v3"),
-        default="abhinav_v3",
-        help="Tumor model. Default: abhinav_v3",
+        choices=("ours", "segresnet_v3"),
+        default="segresnet_v3",
+        help="Tumor model. Default: segresnet_v3",
     )
     parser.add_argument(
         "--cases",
@@ -170,7 +170,7 @@ def main(argv=None) -> int:
     output_root = args.output if args.output is not None else default_output_root()
     if args.checkpoint is not None:
         checkpoint = args.checkpoint
-    elif args.model == "abhinav_v3":
+    elif args.model == "segresnet_v3":
         from recon.infer import resolve_checkpoint
 
         checkpoint = resolve_checkpoint(args.model)

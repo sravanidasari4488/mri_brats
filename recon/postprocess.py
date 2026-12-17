@@ -3,7 +3,7 @@
 Probability channels are looked up by name in ``recon.infer.CHANNEL_ORDER``.
 Thresholds and size cutoffs come from ``configs/postprocess_<model>.yaml`` via
 ``PostConfig``: ``postprocess_ours.yaml`` for the local SegResNet and
-``postprocess_abhinav_v3.yaml`` for the teammate checkpoint.
+``postprocess_segresnet_v3.yaml`` for the teammate checkpoint.
 """
 
 from __future__ import annotations

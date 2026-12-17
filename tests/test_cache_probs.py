@@ -57,11 +57,11 @@ def test_resume_matches_checkpoint_by_content_not_path(tmp_path):
     sha = cache.checkpoint_sha256(ckpt)
     out_dir = tmp_path / "cache"
     out_dir.mkdir()
-    manifest = {"model": "abhinav_v3", "checkpoint": "/content/ckpt/best_model.pt", "checkpoint_sha256": sha}
+    manifest = {"model": "segresnet_v3", "checkpoint": "/content/ckpt/best_model.pt", "checkpoint_sha256": sha}
     (out_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
-    cache._check_resume(out_dir, "abhinav_v3", ckpt, sha)
-    for model, digest in (("ours", sha), ("abhinav_v3", "0" * 64)):
+    cache._check_resume(out_dir, "segresnet_v3", ckpt, sha)
+    for model, digest in (("ours", sha), ("segresnet_v3", "0" * 64)):
         try:
             cache._check_resume(out_dir, model, ckpt, digest)
         except RuntimeError:

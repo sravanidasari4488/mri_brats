@@ -511,16 +511,16 @@ def _safe_case_id(value: str) -> str:
 
 
 def _upload_model() -> tuple[str, Path]:
-    """``abhinav_v3`` when its checkpoint is present, else the local checkpoint.
+    """``segresnet_v3`` when its checkpoint is present, else the local checkpoint.
 
     ``BRATS_UPLOAD_MODEL=ours`` forces the local checkpoint.
     """
-    from recon.infer import ABHINAV_CHECKPOINT, ABHINAV_V3, OURS
+    from recon.infer import V3_CHECKPOINT, SEGRESNET_V3, OURS
     from scripts.reconstruct import default_checkpoint
 
-    wanted = os.environ.get("BRATS_UPLOAD_MODEL", ABHINAV_V3)
-    if wanted == ABHINAV_V3 and Path(ABHINAV_CHECKPOINT).is_file():
-        return ABHINAV_V3, Path(ABHINAV_CHECKPOINT)
+    wanted = os.environ.get("BRATS_UPLOAD_MODEL", SEGRESNET_V3)
+    if wanted == SEGRESNET_V3 and Path(V3_CHECKPOINT).is_file():
+        return SEGRESNET_V3, Path(V3_CHECKPOINT)
     return OURS, default_checkpoint()
 
 
